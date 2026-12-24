@@ -1,3 +1,4 @@
+import { localTrial } from './mode.js';
 import { avatar, esc, icon, time, types } from './common.js';
 import { byline, postLinks, sidebar } from './feed.js';
 
@@ -23,7 +24,7 @@ export function editor(type, post = {}, back = '/') {
       <label><span id="ask-label"></span><textarea name="feedback" rows="2" maxlength="300">${esc(post.feedback || '')}</textarea></label>
       <label>태그 <small>선택</small><input name="tags" maxlength="100" value="${esc(post.tags?.join(', ') || '')}"
         placeholder="쉼표로 구분해 최대 4개까지 입력해 주세요"></label>
-      <p class="muted">글은 누구나 볼 수 있어요. 개인정보나 인증 키가 포함된 링크는 올리지 마세요.</p>
+      <p class="muted">${localTrial ? '체험판에서는 이 브라우저에만 저장돼요.' : '글은 누구나 볼 수 있어요.'} 개인정보나 인증 키가 포함된 링크는 올리지 마세요.</p>
       <p class="error" role="alert"></p>
       <div class="buttons"><a class="btn outline" href="${esc(back)}">취소</a>
         <button class="btn primary" type="submit">${post.id ? '수정 완료' : '등록하기'}</button></div>

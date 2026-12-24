@@ -1,10 +1,11 @@
+import { route, localTrial } from './mode.js';
 import { icon, esc, badge, types, time, avatar, cta, writeLink, message } from './common.js';
 
 export const banner = `<section class="banner">
   <div><h1>혼자 만들고, <strong>함께 완성하는 곳</strong></h1>
   <p>내가 만든 서비스를 나누고, 서로의 피드백으로 키워 보세요.</p>
   <a href="/guide">모아덱 이용 가이드 ${icon('arrow', 16)}</a></div>
-  <img src="/welcome.svg" alt="">
+  <img src="${localTrial ? './' : '/'}welcome.svg" alt="">
 </section>`;
 
 export function sidebar() {
@@ -45,18 +46,18 @@ export function guide() {
     <blockquote>예시 · 휴대폰에서 일정을 추가하기는 편했어요. 저장한 뒤 달력에서 오늘 날짜를 바로 찾을 수 있으면 좋겠어요.</blockquote>
     <p>제작자는 댓글 아래 ‘답글’로 변경 사항을 알려 주세요. ‘내 글’에서 소개를 수정하거나, 개선한 내용을 새 글로 공유할 수 있어요.</p>
     <h2>서로를 보호해 주세요</h2>
-    <p>닉네임과 글, 댓글은 공개돼요. 연락처, 비밀번호, 개인용 접속 주소는 올리지 마세요. 외부 서비스는 운영자가 다르니 민감한 정보를 입력하지 마세요.</p>
+    <p>${localTrial ? '체험판에서는 이 브라우저에만 저장돼요.' : '닉네임과 글, 댓글은 공개돼요.'} 연락처, 비밀번호, 개인용 접속 주소는 올리지 마세요. 외부 서비스는 운영자가 다르니 민감한 정보를 입력하지 마세요.</p>
   </article>${sidebar()}</div>`;
 }
 
 export function listOptions() {
-  const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams(route().search);
   const type = params.get('type');
   return {
     type: Object.hasOwn(types, type) ? type : '',
     sort: params.get('sort') === 'comments' ? 'comments' : 'latest',
     q: (params.get('q') || '').trim().slice(0, 100),
-    scope: location.pathname === '/mine' ? 'mine' : location.pathname === '/saved' ? 'saved' : 'all',
+    scope: route().pathname === '/mine' ? 'mine' : route().pathname === '/saved' ? 'saved' : 'all',
     page: /^[1-9]\d{0,8}$/.test(params.get('page')) ? Number(params.get('page')) : 1,
   };
 }
@@ -92,7 +93,7 @@ export function postLinks(post, detail = false) {
     <div class="actions">
       <a href="/posts/${id}#comments">${icon('comment', 17)}댓글 ${commentCount}</a>
       ${saveButton(id, saved)}
-      <button data-share="${id}">${icon('share', 17)}공유</button>
+      ${localTrial ? '' : `<button data-share="${id}">${icon('share', 17)}공유</button>`}
       ${detail ? '' : link}
     </div>`;
 }

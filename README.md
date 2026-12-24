@@ -84,3 +84,16 @@ npx wrangler@4.177.0 deploy
 명령 결과에 표시된 HTTPS 주소에서 첫 화면, 새로고침, 글쓰기와 로그인, 다른 브라우저에서의 글 조회를 확인하세요. `/api/posts`는 비로그인 상태에서 목록 JSON을 반환해야 합니다.
 
 Wrangler가 PATH에 있고 Python Playwright와 Chromium이 설치된 경우 저장소 루트에서 `python community/checks/ui.py --worker`로 로컬 Workers 환경을 검사합니다. 이 검사는 임시 저장소에서만 실행합니다.
+
+## GitHub Pages 체험판
+
+정적 웹 서버에서 화면을 체험하는 별도 빌드입니다. 회원가입과 게시글 공유는 제공하지 않습니다. 이 빌드는 서버 API를 호출하지 않고 글, 댓글, 저장 목록을 브라우저의 `moadeck:trial:v1` 항목에 보관합니다. 같은 브라우저 프로필과 출처에서만 볼 수 있으며 사이트 데이터를 지우면 사라집니다. 같은 호스트의 다른 경로와 저장 공간을 공유할 수 있으므로 민감한 정보를 넣지 마세요. 운영 DB와 동기화하거나 체험 글을 자동으로 공개하지 않습니다.
+
+저장소 루트에서 다음 명령으로 전용 폴더를 만들고 검사합니다. 출력 경로는 새 폴더여야 합니다.
+
+```sh
+node community/pages/build.js ../moadeck-static
+python community/checks/pages.py
+```
+
+배포 시에는 출력 폴더 안의 파일만 별도 Pages 브랜치 루트에 둡니다. `/moadeck/#/write`와 같은 해시 주소를 사용하므로 서버의 경로 재작성 없이 새로고침할 수 있습니다. API와 회원 기능이 필요한 운영 버전은 위의 Node 또는 Workers 실행 절차를 따릅니다.

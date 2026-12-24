@@ -1,3 +1,4 @@
+import { route, localTrial, localRequest, hrefFor } from './mode.js';
 import { avatar, cta, esc, icon, message } from './common.js';
 import { feed, guide, listHref, listOptions, saveButton } from './feed.js';
 import { commentForm, detail, editor, updateEditor } from './post.js';
@@ -5,13 +6,14 @@ import { commentForm, detail, editor, updateEditor } from './post.js';
 const $ = (selector) => document.querySelector(selector);
 const main = $('#main');
 const dialog = $('dialog');
-const isList = () => ['/', '/saved', '/mine'].includes(location.pathname);
+const isList = () => ['/', '/saved', '/mine'].includes(route().pathname);
 let user,
   version = 0,
   toastTimer,
   afterLogin;
 
 async function api(path, method = 'GET', data) {
+  if (localTrial) return localRequest(path, method, data);
   let response, result;
   try {
     response = await fetch('/api/' + path, {
@@ -53,14 +55,14 @@ function header() {
           href,
           symbol,
           name,
-        ]) => `<a href="${href}" ${location.pathname === href ? 'aria-current="page"' : ''}>
+        ]) => `<a href="${href}" ${route().pathname === href ? 'aria-current="page"' : ''}>
       ${mobile ? icon(symbol) : ''}${name}</a>`,
       )
       .join('');
   }
   const q = isList() ? listOptions().q : '';
   $('#header').innerHTML = `<div class="wrap top">
-    <a href="/" class="logo" aria-label="모아덱 홈"><img src="/logo.svg" alt="">MoaDeck</a>
+    <a href="/" class="logo" aria-label="모아덱 홈"><img src="${localTrial ? './' : '/'}logo.svg" alt="">MoaDeck</a>
     <nav aria-label="주 메뉴">${links(false)}</nav>
     <form id="search" role="search" class="${q ? 'show' : ''}">
       <button aria-label="검색">${icon('search', 19)}</button>
@@ -69,18 +71,20 @@ function header() {
     </form>
     <button class="toggle-search" aria-label="검색 열기" data-search>${icon('search')}</button>
     ${
-      user
-        ? `<div class="profile">
+      localTrial
+        ? ''
+        : user
+          ? `<div class="profile">
       <button data-profile aria-label="내 계정" aria-expanded="false">${avatar(user)}${icon('down', 15)}</button>
       <div hidden><strong>${esc(user.name)}</strong><a href="/mine">내 글</a><button data-logout>로그아웃</button></div>
     </div>`
-        : '<button data-login>로그인</button>'
+          : '<button data-login>로그인</button>'
     }
     ${cta(isList() ? listOptions().type : '')}
   </div>`;
   $('#mobile').innerHTML =
     links(true) +
-    `<a href="/guide" ${location.pathname === '/guide' ? 'aria-current="page"' : ''}>${icon('book')}가이드</a>`;
+    `<a href="/guide" ${route().pathname === '/guide' ? 'aria-current="page"' : ''}>${icon('book')}가이드</a>`;
 }
 
 function modal(title, html) {
@@ -114,15 +118,15 @@ dialog.addEventListener('close', () => {
 });
 
 function navigate(url, replace = false) {
-  const from = isList() ? location.pathname + location.search : history.state?.from;
-  history[replace ? 'replaceState' : 'pushState']({ from }, '', url);
+  const from = isList() ? route().pathname + route().search : history.state?.from;
+  history[replace ? 'replaceState' : 'pushState']({ from }, '', hrefFor(url));
   return render();
 }
 
-async function render(anchor = location.hash.slice(1)) {
+async function render(anchor = route().hash.slice(1)) {
   const request = ++version;
   dialog.close();
-  const path = location.pathname;
+  const path = route().pathname;
   const options = listOptions();
   const back = history.state?.from || '/';
   const postId = path.match(/^\/posts\/(\d+)/)?.[1];
@@ -169,6 +173,11 @@ async function render(anchor = location.hash.slice(1)) {
       '<a class="btn outline" href="/">홈으로</a> <button class="btn primary" data-retry>다시 시도</button>',
     );
   }
+  if (localTrial) {
+    for (const link of document.querySelectorAll('a[href^="/"]')) {
+      link.setAttribute('href', hrefFor(link.getAttribute('href')));
+    }
+  }
   main.removeAttribute('aria-busy');
   main.inert = false;
   document.title = (main.querySelector('h1,h2')?.textContent || '커뮤니티') + ' · 모아덱';
@@ -213,7 +222,7 @@ async function save(button) {
   const remove = button.getAttribute('aria-pressed') === 'true';
   const { saved } = await api(`posts/${id}/save`, remove ? 'DELETE' : 'PUT');
   if (!button.isConnected) return;
-  if (!saved && location.pathname === '/saved') await render();
+  if (!saved && route().pathname === '/saved') await render();
   else button.outerHTML = saveButton(id, saved);
   toast(saved ? '저장함에 담았어요.' : '저장함에서 뺐어요.');
 }
@@ -269,7 +278,7 @@ async function handle(button) {
         $(`[data-reply="${data.reply}"]`)?.click();
       });
     if (button.nextElementSibling?.matches('form')) return button.nextElementSibling.remove();
-    const id = location.pathname.split('/')[2];
+    const id = route().pathname.split('/')[2];
     button.insertAdjacentHTML('afterend', commentForm(id, data.reply));
     button.nextElementSibling.elements.body.focus();
   }
@@ -280,6 +289,11 @@ document.addEventListener('click', async (event) => {
   if (!event.target.closest('.profile')) closeProfile();
   const a = event.target.closest('a');
   if (a) {
+    if (localTrial && a.classList.contains('skip')) {
+      event.preventDefault();
+      main.focus();
+      return;
+    }
     if (
       a.target ||
       a.getAttribute('href').startsWith('#') ||
@@ -292,7 +306,7 @@ document.addEventListener('click', async (event) => {
     )
       return;
     event.preventDefault();
-    if (a.hash === '#comments' && a.pathname === location.pathname && $('#comments')) {
+    if (a.hash === '#comments' && a.pathname === route().pathname && $('#comments')) {
       $('#comments').scrollIntoView();
       $('#comments textarea')?.focus({ preventScroll: true });
       return;
