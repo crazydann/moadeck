@@ -34,8 +34,6 @@ jobs:
             exit 1
           }
           google-chrome --version
-      - name: Public site in desktop and mobile Chrome
-        run: python ../checks/live_pages.py
       - name: Static build and Firebase setup transitions
         run: python ../checks/pages_setup.py
       - name: Firestore access rules
@@ -45,6 +43,9 @@ jobs:
             grep -Ei 'error|failed|not ok|denied|✖|unsupported|exception|expected|test at|invalid|timeout|waiting|cannot|locator|playwright|assertion|received' "$RUNNER_TEMP/rules.log" | tail -15 | cut -c1-480 | sed 's/^/::error::/'
             exit 1
           }
+      - name: Public site in desktop and mobile Chrome
+        if: always()
+        run: python ../checks/live_pages.py
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 5
