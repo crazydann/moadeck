@@ -7,6 +7,10 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithCredential,
 } from 'firebase/auth';
 import {
@@ -46,6 +50,7 @@ export const emulator = __EMULATOR__;
 const app = initializeApp(__WEB_CONFIG__, 'moadeck');
 // Project sites use the same GitHub Pages origin. Keep sign-in scoped to this tab.
 const auth = initializeAuth(app, { persistence: browserSessionPersistence });
+auth.languageCode = "ko";
 const db = getFirestore(app);
 if (__EMULATOR__) {
   if (location.hostname !== '127.0.0.1') throw new Error('테스트는 로컬 환경에서만 실행할 수 있어요.');
@@ -63,7 +68,7 @@ let member;
 async function currentUser() {
   await auth.authStateReady();
   const id = auth.currentUser?.uid;
-  if (!id) return null;
+  if (!id || !auth.currentUser.emailVerified) return null;
   if (id === member?.id) return member;
   const user = await getDoc(profile(id));
   if (!user.exists()) return null;
@@ -77,7 +82,39 @@ async function authenticate(action, input) {
     member = null;
     return { user: null };
   }
-  if (action === 'login') {
+  if (action === 'reset') {
+    try {
+      await sendPasswordResetEmail(auth, input.email.trim());
+    } catch (error) {
+      if (error.code !== 'auth/user-not-found') throw error;
+    }
+    return { resetRequested: true };
+  }
+  if (action === 'emailSignup') {
+    check(input.password.length >= 8, '비밀번호는 8자 이상 입력해 주세요.');
+    check(input.password === input.confirm, '비밀번호가 일치하지 않아요.');
+    const { user } = await createUserWithEmailAndPassword(auth, input.email.trim(), input.password);
+    try {
+      await sendEmailVerification(user);
+      return { needsVerification: true };
+    } catch {
+      return { needsVerification: true, sendFailed: true };
+    }
+  }
+  if (action === 'resend' || action === 'verify') {
+    const account = auth.currentUser;
+    check(account, '이메일로 다시 로그인해 주세요.', 401);
+    await account.reload();
+    if (!account.emailVerified && action === 'resend') {
+      await sendEmailVerification(account);
+      return { needsVerification: true };
+    }
+    check(account.emailVerified, '메일의 인증 링크를 누른 뒤 다시 확인해 주세요.');
+    await account.getIdToken(true);
+  } else if (action === 'emailLogin') {
+    await signInWithEmailAndPassword(auth, input.email.trim(), input.password);
+    if (!auth.currentUser.emailVerified) return { needsVerification: true };
+  } else if (action === 'login') {
     if (__EMULATOR__) {
       // The Auth emulator accepts a JSON token for its mock Google provider.
       const token = JSON.stringify({ sub: input.email, email: input.email, email_verified: true });
@@ -85,11 +122,13 @@ async function authenticate(action, input) {
     } else {
       await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
     }
+  }
+  if (action !== 'signup') {
     const user = await currentUser();
     return { user, needsProfile: !user };
   }
   const id = auth.currentUser?.uid;
-  check(id, 'Google 계정으로 다시 로그인해 주세요.', 401);
+  check(id && auth.currentUser.emailVerified, '인증된 계정으로 다시 로그인해 주세요.', 401);
   const name = nickname(input.name);
   const claim = doc(db, 'names', name.toLowerCase());
   check(!(await getDoc(claim)).exists(), '다른 닉네임을 사용해 주세요.', 409);
@@ -237,7 +276,7 @@ async function write(user, ref, action, method, input) {
 
 export async function clientRequest(path, method, input) {
   try {
-    if (['signup', 'login', 'logout'].includes(path)) return await authenticate(path, input);
+    if (['signup', 'login', 'logout', 'emailLogin', 'emailSignup', 'reset', 'verify', 'resend'].includes(path)) return await authenticate(path, input);
     const user = await currentUser();
     if (path === 'me') return { user };
     const url = new URL('/' + path, location.origin);
@@ -250,11 +289,19 @@ export async function clientRequest(path, method, input) {
   } catch (err) {
     if (err instanceof ApiError) throw err;
     const messages = {
+      'auth/email-already-in-use': '이미 가입된 이메일이에요. 로그인하거나 비밀번호를 재설정해 주세요.',
+      'auth/invalid-email': '이메일 주소를 확인해 주세요.',
+      'auth/weak-password': '더 안전한 비밀번호를 입력해 주세요.',
+      'auth/password-does-not-meet-requirements': '비밀번호가 보안 기준을 충족하지 않아요.',
+      'auth/invalid-credential': '이메일 또는 비밀번호를 확인해 주세요.',
+      'auth/user-not-found': '이메일 또는 비밀번호를 확인해 주세요.',
+      'auth/wrong-password': '이메일 또는 비밀번호를 확인해 주세요.',
+      'auth/too-many-requests': '요청이 많아요. 잠시 후 다시 시도해 주세요.',
       'auth/popup-closed-by-user': 'Google 로그인을 취소했어요.',
       'auth/popup-blocked': '팝업을 허용하고 다시 로그인해 주세요.',
       'auth/unauthorized-domain': 'Firebase 승인 도메인 설정을 확인해 주세요.',
-      'auth/operation-not-allowed': 'Firebase Authentication에서 Google 로그인을 활성화해 주세요.',
-      'auth/configuration-not-found': 'Firebase Authentication과 Google 로그인 설정을 확인해 주세요.',
+      'auth/operation-not-allowed': '현재 이 로그인 방법은 사용할 수 없어요.',
+      'auth/configuration-not-found': 'Firebase Authentication과 로그인 방법 설정을 확인해 주세요.',
       'permission-denied': '요청 권한이 없어요. 로그인 상태와 작성자를 확인해 주세요.',
       'resource-exhausted': '사용량 한도를 초과했어요. 나중에 다시 시도해 주세요.',
       'failed-precondition': '데이터베이스 색인이 준비되지 않았어요.',

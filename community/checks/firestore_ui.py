@@ -33,6 +33,52 @@ def static_site():
                 server.join()
 
 
+def email_signup(page, base):
+    page.goto(base + '#/guide')
+    page.locator('#header [data-login]').click()
+    page.locator('[data-email=emailSignup]').click()
+    email = secrets.token_hex(8) + '@example.com'
+    password = secrets.token_hex(12)
+    form = page.locator('#auth')
+    submit = form.locator('[type=submit]')
+    form.locator('[name=email]').fill(email)
+    form.locator('[name=password]').fill(password)
+    form.locator('[name=confirm]').fill(password + 'x')
+    submit.click()
+    expect(form.locator('.error')).to_contain_text('일치')
+    form.locator('[name=confirm]').fill(password)
+    submit.click()
+    expect(page.locator('[data-resend]')).to_be_visible()
+    submit.click()
+    expect(form.locator('.error')).to_contain_text('인증 링크')
+    page.locator('[data-resend]').click()
+    expect(form.locator('[role=status]')).to_contain_text('다시 보냈')
+    page.locator('[data-close]').click()
+    page.locator('#header [data-login]').click()
+    page.locator('[data-email=emailLogin]').click()
+    page.locator('[data-email=reset]').click()
+    form.locator('[name=email]').fill(email)
+    submit.click()
+    expect(form.locator('[role=status]')).to_contain_text('재설정')
+    form.locator('[name=email]').fill(email)
+    form.locator('[name=password]').fill(password)
+    submit.click()
+    expect(page.locator('[data-resend]')).to_be_visible()
+
+    auth = 'http://127.0.0.1:9099'
+    codes = page.request.get(auth + '/emulator/v1/projects/demo-moadeck/oobCodes').json()['oobCodes']
+    code = next(item['oobCode'] for item in reversed(codes)
+                if item['email'] == email and item['requestType'] == 'VERIFY_EMAIL')
+    response = page.request.post(auth + '/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-moadeck',
+                                 data={'oobCode': code})
+    assert response.ok
+    submit.click()
+    name = '메일' + secrets.token_hex(5)
+    form.locator('[name=name]').fill(name)
+    submit.click()
+    expect(page.locator('#header .profile strong')).to_have_text(name)
+
+
 def register(page, base, name):
     page.goto(base)
     expect(page.locator('.feed')).to_be_visible()
@@ -148,6 +194,7 @@ def main():
             return page
 
         try:
+            email_signup(new_browser(360), base)
             exercise(new_browser(1280), new_browser(360), base)
         finally:
             if errors:

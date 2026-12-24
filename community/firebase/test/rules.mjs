@@ -78,12 +78,15 @@ function comment(user, postId, fields = {}, metadata = {}) {
   return { ref, data, update, batch };
 }
 
-test('이메일을 확인한 Google 계정만 닉네임과 프로필을 함께 등록한다', async () => {
+test('이메일을 확인한 Google 및 이메일 계정만 닉네임과 프로필을 함께 등록한다', async () => {
   const member = account('New');
   const { id, name } = member.author;
   await assertFails(register({ ...member, db: guest }));
   await assertFails(register(account('Mail', { ...google, email_verified: false })));
-  await assertFails(register(account('Other', { ...google, firebase: { sign_in_provider: 'password' } })));
+  const password = { ...google, firebase: { sign_in_provider: 'password' } };
+  await assertFails(register(account('No', { ...password, email_verified: false })));
+  await assertSucceeds(register(account('Mail', password)));
+  await assertFails(register(account('Other', { ...google, firebase: { sign_in_provider: 'custom' } })));
   await assertFails(setDoc(doc(member.db, 'profiles', id), { name }));
   await assertFails(setDoc(doc(member.db, 'names', name.toLowerCase()), { uid: id }));
   await assertFails(register(member, '예시 닉네임'));

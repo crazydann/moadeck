@@ -116,6 +116,34 @@ function modal(title, html) {
     <button data-close aria-label="닫기">${icon('close')}</button></div>${html}`;
   if (!dialog.open) dialog.showModal();
 }
+function emailDialog(action, notice = '') {
+  const signup = action === 'emailSignup';
+  const verify = action === 'verify';
+  const reset = action === 'reset';
+  const title = verify ? '이메일 인증' : reset ? '비밀번호 재설정' : signup ? '이메일 회원가입' : '이메일 로그인';
+  const submitText = verify ? '인증 완료 확인' : reset ? '재설정 메일 받기' : signup ? '인증 메일 받기' : '로그인';
+  const email = '<label>이메일<input type="email" name="email" required autocomplete="username"></label>';
+  const password = `<label>비밀번호<input type="password" name="password" required
+    ${signup ? 'minlength="8" placeholder="8자 이상" autocomplete="new-password"' : 'autocomplete="current-password"'}></label>`;
+  modal(title, `
+    <form id="auth" method="post" data-action="${action}">
+      ${verify ? '<p>받은 메일에서 인증 링크를 누른 뒤 이 화면으로 돌아와 주세요. 메일이 없으면 스팸함도 확인해 주세요.</p>' : email}
+      ${verify || reset ? '' : password}
+      ${signup ? `<label>비밀번호 확인<input type="password" name="confirm" required autocomplete="new-password"></label>
+        <p class="muted">이메일 인증 후 공개 닉네임을 정하면 가입이 완료돼요.</p>` : ''}
+      <p role="status" class="muted">${esc(notice)}</p>
+      <p role="alert" class="error"></p>
+      <button class="btn primary" type="submit">${submitText}</button>
+    </form>
+    <div class="switch">
+      ${verify ? '<button data-resend>인증 메일 다시 보내기</button><button data-logout>로그아웃</button>' : ''}
+      ${action === 'emailLogin' ? '<button data-email="reset">비밀번호 찾기</button><button data-email="emailSignup">이메일로 회원가입</button>' : ''}
+      ${signup || reset ? '<button data-email="emailLogin">이메일 로그인</button>' : ''}
+      ${verify ? '' : '<button data-email="back">로그인 방법 선택</button>'}
+    </div>`);
+  $('#auth input, #auth button').focus();
+}
+
 function login(callback = () => render(), signup = false) {
   afterLogin = callback;
   if (googleLogin) {
@@ -131,11 +159,13 @@ function login(callback = () => render(), signup = false) {
       <p class="muted">${
         signup
           ? '닉네임은 글과 댓글에 표시돼요. 실명이나 연락처는 피해주세요.'
-          : 'Google 계정으로 로그인해요. 모아덱에서는 직접 정한 닉네임으로 활동할 수 있어요.'
+          : 'Google 또는 이메일로 로그인하고 공개 닉네임으로 활동해요.'
       }</p>
       <p role="alert" class="error"></p>
       <button class="btn primary" type="submit">${signup ? '가입 완료' : 'Google로 계속하기'}</button></form>
-      ${signup ? '<p class="switch"><button data-logout>Google 계정 연결 취소</button></p>' : ''}`,
+      ${signup ? '<p class="switch"><button data-logout>로그아웃</button></p>' : `
+        <button class="btn email-login" data-email="emailLogin">이메일로 로그인</button>
+        <p class="switch">처음이신가요? <button data-email="emailSignup">이메일로 회원가입</button></p>`}`,
     );
     $('#auth input, #auth button').focus();
     return;
@@ -320,6 +350,8 @@ async function handle(button) {
     $('#search').classList.remove('show');
     if (isList() && listOptions().q) navigate(listHref({ q: '' }));
   }
+  if (data.email) return data.email === 'back' ? login(afterLogin) : emailDialog(data.email);
+  if ('resend' in data) return submit($('#auth'), {}, 'resend');
   if ('login' in data) login();
   if ('switch' in data) login(afterLogin, $('#auth').dataset.action === 'login');
   if ('close' in data) dialog.close();
@@ -435,11 +467,17 @@ document.addEventListener('click', async (event) => {
   }
 });
 
-async function submit(form, values) {
+async function submit(form, values, action = form.dataset.action) {
   if (form.id === 'auth') {
     const callback = afterLogin;
-    const data = await api(form.dataset.action, 'POST', values);
+    const data = await api(action, 'POST', values);
     if (!form.isConnected || !dialog.open) return render();
+    if (data.resetRequested) return emailDialog('emailLogin', '등록된 주소라면 재설정 메일이 도착해요. 메일에서 비밀번호를 변경한 뒤 로그인해 주세요.');
+    if (data.needsVerification) {
+      const notice = data.sendFailed ? '메일 발송에 실패했어요. 다시 보내기를 눌러 주세요.'
+        : action === 'resend' ? '인증 메일을 다시 보냈어요.' : '';
+      return emailDialog('verify', notice);
+    }
     if (data.needsProfile) return login(callback, true);
     user = data.user;
     track(form.dataset.action === 'signup' ? 'signup_completed' : 'login_completed');
