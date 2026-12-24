@@ -1,11 +1,11 @@
-import { route, localTrial } from './mode.js';
+import { route, localTrial, pages } from './mode.js';
 import { icon, esc, badge, types, time, avatar, cta, writeLink, message } from './common.js';
 
 export const banner = `<section class="banner">
   <div><h1>혼자 만들고, <strong>함께 완성하는 곳</strong></h1>
   <p>내가 만든 서비스를 나누고, 서로의 피드백으로 키워 보세요.</p>
   <a href="/guide">모아덱 이용 가이드 ${icon('arrow', 16)}</a></div>
-  <img src="${localTrial ? './' : '/'}welcome.svg" alt="">
+  <img src="${pages ? './' : '/'}welcome.svg" alt="">
 </section>`;
 
 export function sidebar() {
@@ -138,10 +138,10 @@ function empty({ scope, q, type }) {
   );
 }
 
-export function feed({ posts, total }, options) {
+export function feed({ posts, total, more }, options) {
   const { scope, q, type, sort, page } = options;
   const title = { all: '커뮤니티', saved: '저장함', mine: '내 글' }[scope];
-  const pages = Math.ceil(total / 15);
+  const pageCount = total == null ? page + Number(more) : Math.ceil(total / 15);
   const filters = { '': { name: '전체' }, ...types };
   return `${scope === 'all' && !q && page === 1 ? banner : ''}
     <div class="layout">
@@ -166,10 +166,10 @@ export function feed({ posts, total }, options) {
       }
       ${posts.length ? posts.map((p) => summary(p, scope)).join('') : empty(options)}
       ${
-        pages > 1
+        pageCount > 1
           ? `<nav class="pages" aria-label="페이지">
-        ${page > 1 ? `<a href="${listHref({ page: page - 1 })}">이전</a>` : ''}${page} / ${pages}
-        ${page < pages ? `<a href="${listHref({ page: page + 1 })}">다음</a>` : ''}</nav>`
+        ${page > 1 ? `<a href="${listHref({ page: page - 1 })}">이전</a>` : ''}${total == null ? page : `${page} / ${pageCount}`}
+        ${page < pageCount ? `<a href="${listHref({ page: page + 1 })}">다음</a>` : ''}</nav>`
           : ''
       }
     </section>${sidebar()}</div>`;

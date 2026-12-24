@@ -302,3 +302,4 @@ dialog::backdrop { background:#0b271e66 }
 }
 .trial-note { text-align:center; color:#355d48; background:#edf7ec; font-size:13px; padding:9px 18px }
 .trial-note strong { color:#076644; margin-right:6px }
+.trial-note a { margin-left:5px; color:#076644; font-weight:700; text-decoration:underline; text-underline-offset:3px }
