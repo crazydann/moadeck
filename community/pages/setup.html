@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Firebase 연결 설정 · 모아덱</title>
+  <link rel="icon" href="./logo.svg">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./setup.css">
+  <script type="module" src="./setup.js"></script>
+</head>
+<body class="setup">
+  <a class="skip" href="#main">본문으로 이동</a>
+  <header>
+    <div class="wrap top">
+      <a href="./" class="logo" aria-label="모아덱 홈"><img src="./logo.svg" alt="">MoaDeck</a>
+      <a href="./" class="home-link">커뮤니티로 <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <p class="project">운영자용 <span aria-hidden="true">·</span> moadeck-82064</p>
+    <h1>Firebase 연결 설정</h1>
+    <p class="intro">프로젝트 관리자 계정으로 Firebase 콘솔에서 설정하세요. 콘솔은 새 탭에서 열립니다.</p>
+
+    <div class="setup-grid">
+      <aside class="card status" aria-labelledby="status-title">
+        <h2 id="status-title">연결 상태</h2>
+        <dl aria-live="polite">
+          <div><dt><a href="#auth">Firebase 인증</a></dt><dd id="auth-state">확인 중</dd></div>
+          <div><dt><a href="#domain">승인된 도메인</a></dt><dd id="domain-state">확인 중</dd></div>
+          <div><dt><a href="#database">Firestore</a></dt><dd id="db-state">확인 중</dd></div>
+          <div><dt><a href="#indexes">복합 색인</a></dt><dd id="index-state">확인 중</dd></div>
+        </dl>
+        <button class="btn primary" type="button" id="retry">다시 확인</button>
+        <p class="muted">Google 제공업체 사용 여부는 콘솔에서 확인하세요. 설정을 저장한 뒤 다시 확인하세요.</p>
+        <noscript>상태 확인과 복사를 사용하려면 자바스크립트를 켜 주세요.</noscript>
+      </aside>
+
+      <div class="steps">
+        <p class="notice"><strong>무료 Spark 요금제를 유지하세요.</strong> 결제 계정 연결이나 유료 전환을 요청하면 진행을 멈추세요.</p>
+        <section id="auth" class="card">
+          <h2><span>1</span> Google 로그인 켜기</h2>
+          <p>Authentication에서 처음이라면 <b>시작하기</b>를 누르세요. <b>로그인 방법 → 새 제공업체 추가 → Google</b>에서 사용을 켜고 지원 이메일을 선택한 뒤 저장하세요.</p>
+          <a class="console" href="https://console.firebase.google.com/project/moadeck-82064/authentication/providers" target="_blank" rel="noopener noreferrer">로그인 방법 열기</a>
+        </section>
+
+        <section id="domain" class="card">
+          <h2><span>2</span> 승인된 도메인 추가하기</h2>
+          <p>Authentication의 <b>설정 → 승인된 도메인 → 도메인 추가</b>에 아래 값만 넣으세요. 이미 있다면 건너뛰세요.</p>
+          <div class="copy-row">
+            <code>crazydann.github.io</code>
+            <button class="btn outline" type="button" id="copy-domain" aria-label="도메인 복사">복사</button>
+          </div>
+          <a class="console" href="https://console.firebase.google.com/project/moadeck-82064/authentication/settings" target="_blank" rel="noopener noreferrer">인증 설정 열기</a>
+        </section>
+
+        <section id="database" class="card">
+          <h2><span>3</span> Firestore 만들기</h2>
+          <p>기본 데이터베이스가 없다면 <b>데이터베이스 만들기</b>를 누르고 다음 값을 선택하세요. 위치는 생성 후 변경할 수 없어요.</p>
+          <dl class="settings">
+            <div><dt>버전</dt><dd>Standard</dd></div>
+            <div><dt>데이터베이스 ID</dt><dd>(default)</dd></div>
+            <div><dt>위치</dt><dd>서울 · asia-northeast3</dd></div>
+            <div><dt>시작 모드</dt><dd>프로덕션 모드</dd></div>
+          </dl>
+          <a class="console" href="https://console.firebase.google.com/project/moadeck-82064/firestore" target="_blank" rel="noopener noreferrer">Firestore 열기</a>
+        </section>
+
+        <section id="security" class="card">
+          <h2><span>4</span> 보안 규칙 게시하기</h2>
+          <p class="notice"><strong>새로 만든 모아덱 전용 프로젝트에만 게시하세요.</strong> 기존 규칙을 교체하면 다른 앱의 접근이 차단될 수 있어요. 다른 앱이나 기존 데이터가 있으면 중단하세요.</p>
+          <p>콘솔에서 <b>moadeck-82064 → Firestore Database → (default) → 규칙</b>을 확인하세요. 복사한 규칙으로 편집기 전체를 교체하고 <b>게시</b>를 누르세요.</p>
+          <div class="rule-actions">
+            <button class="btn outline" id="copy-rules" type="button" disabled>규칙 복사</button>
+            <a class="console" href="https://console.firebase.google.com/project/moadeck-82064/firestore/databases/-default-/rules" target="_blank" rel="noopener noreferrer">규칙 열기</a>
+          </div>
+          <details>
+            <summary>직접 복사할 규칙 보기</summary>
+            <pre id="rules" tabindex="0" aria-label="Firestore 보안 규칙"></pre>
+            <a class="file" href="./firestore.rules" download>규칙 파일 내려받기</a>
+          </details>
+        </section>
+
+        <section id="indexes" class="card">
+          <h2>복합 색인 설정 <small>공개 글 51개부터 필수</small></h2>
+          <p>공개 글이 50개 이하면 브라우저에서도 정렬할 수 있어요. 글이 늘기 전에 <b>색인 → 복합 색인 → 색인 만들기</b>에서 아래 두 개를 추가하세요. 컬렉션 ID는 <code>posts</code>, 쿼리 범위는 <b>컬렉션</b>입니다.</p>
+          <dl class="indexes">
+            <dt>최신순</dt>
+            <dd>deleted 오름차순 → createdAt 내림차순</dd>
+            <dt>최근 댓글순</dt>
+            <dd>deleted 오름차순 → lastCommentAt 내림차순 → createdAt 내림차순</dd>
+          </dl>
+          <a class="console" href="https://console.firebase.google.com/project/moadeck-82064/firestore/databases/-default-/indexes" target="_blank" rel="noopener noreferrer">색인 열기</a>
+        </section>
+
+        <section class="finish">
+          <h2>마지막으로 확인해 보세요</h2>
+          <p>설정을 마치고 모아덱을 새로고침하세요. Google 로그인 후 닉네임을 정하고 글을 등록하세요. 다른 브라우저에서도 같은 글이 보이는지, 댓글과 제작자 답글이 새로고침 후에도 남는지 확인하세요.</p>
+          <a class="btn primary" href="./">모아덱 열기</a>
+        </section>
+      </div>
+    </div>
+    <p id="copy-status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

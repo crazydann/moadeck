@@ -14,6 +14,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   where,
   limit,
   startAfter,
@@ -36,6 +37,7 @@ import {
   postFields,
   commentFields,
 } from '../server/validation.js';
+import { feedGroups } from './feed.js';
 export { pages, route, hrefFor } from '../pages/routes.js';
 
 export const localTrial = false;
@@ -99,10 +101,14 @@ async function authenticate(action, input) {
   return { user: member };
 }
 
+function pageQuery(source, size, cursor) {
+  return query(source, ...(cursor ? [startAfter(cursor)] : []), limit(size));
+}
+
 async function* chunks(source, size = 50) {
   let cursor;
   for (;;) {
-    const part = await getDocs(query(source, ...(cursor ? [startAfter(cursor)] : []), limit(size)));
+    const part = await getDocs(pageQuery(source, size, cursor));
     if (part.empty) return;
     yield part.docs;
     if (part.size < size) return;
@@ -135,12 +141,16 @@ async function feed(user, params) {
   }
   if (scope === 'saved' && !saved.size) return { posts: [], total: 0 };
   const order = sort === 'comments' ? [orderBy('lastCommentAt', 'desc')] : [];
-  const source = query(posts, where('deleted', '==', false), ...order, orderBy('createdAt', 'desc'));
+  const active = query(posts, where('deleted', '==', false));
+  const source = query(active, ...order, orderBy('createdAt', 'desc'));
+  const indexed = chunks(source, q || type || scope !== 'all' ? 50 : 16);
+  const readActive = async (size, cursor) =>
+    (await getDocsFromServer(pageQuery(active, size, cursor))).docs;
   const start = (page - 1) * 15;
   const results = [];
   let matched = 0;
   // Firestore has no native substring search. Only a search needs an exact result count.
-  for await (const group of chunks(source, q || type || scope !== 'all' ? 50 : 16)) {
+  for await (const group of feedGroups(indexed, readActive, sort)) {
     for (const snapshot of group) {
       const p = snapshot.data();
       if (type && p.type !== type) continue;
@@ -243,6 +253,8 @@ export async function clientRequest(path, method, input) {
       'auth/popup-closed-by-user': 'Google 로그인을 취소했어요.',
       'auth/popup-blocked': '팝업을 허용하고 다시 로그인해 주세요.',
       'auth/unauthorized-domain': 'Firebase 승인 도메인 설정을 확인해 주세요.',
+      'auth/operation-not-allowed': 'Firebase Authentication에서 Google 로그인을 활성화해 주세요.',
+      'auth/configuration-not-found': 'Firebase Authentication과 Google 로그인 설정을 확인해 주세요.',
       'permission-denied': '요청 권한이 없어요. 로그인 상태와 작성자를 확인해 주세요.',
       'resource-exhausted': '사용량 한도를 초과했어요. 나중에 다시 시도해 주세요.',
       'failed-precondition': '데이터베이스 색인이 준비되지 않았어요.',

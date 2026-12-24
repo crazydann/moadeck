@@ -36,6 +36,8 @@ jobs:
           google-chrome --version
       - name: Public site in desktop and mobile Chrome
         run: python ../checks/live_pages.py
+      - name: Static build and Firebase setup transitions
+        run: python ../checks/pages_setup.py
       - name: Firestore access rules
         run: |
           set -o pipefail

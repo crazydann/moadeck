@@ -1,0 +1,67 @@
+.setup .wrap { max-width: 980px }
+.setup .top { justify-content: space-between }
+.setup .home-link, .setup .project, .setup .console, .setup .file {
+  color: var(--green); font-size: 14px; font-weight: 700
+}
+.setup h1 { margin: 5px 0 8px }
+.setup .intro { color: var(--sub) }
+.setup .setup-grid, .setup .steps { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) }
+.setup .setup-grid { margin-top: 24px; align-items: start }
+.setup .card, .setup .finish { padding: clamp(17px, 3vw, 26px) }
+.setup h2 { display: flex; gap: 10px; align-items: center; font-size: 18px }
+.setup h2 span {
+  display: grid; place-items: center; border-radius: 50%; height: 27px; width: 27px;
+  color: var(--green); background: var(--pale); font-size: 14px
+}
+.setup h2 small { color: var(--sub); font-size: 13px; font-weight: 500 }
+.setup dl { margin: 12px 0 0; font-size: 14px }
+.setup dl div { display: flex; gap: 12px; justify-content: space-between; padding: 9px 0 }
+.setup dl div + div, .setup details { border-top: 1px solid var(--line) }
+.setup dt { flex: none }
+.setup dd { margin: 0; text-align: right; font-weight: 600 }
+.setup .status dd { color: var(--sub) }
+.setup .status [data-state=ok] { color: var(--green) }
+.setup .status [data-state=warn] { color: #885500 }
+.setup .status [data-state=error] { color: #ac3228 }
+.setup #retry { width: 100%; margin: 10px 0 8px }
+.setup .muted { font-size: 13px; text-align: center }
+.setup .notice { padding: 14px 16px; border-radius: 11px; background: #fff5d6; color: #654814; font-size: 14px }
+.setup section p { margin-top: 14px; line-height: 1.75 }
+.setup :is(section,aside) { scroll-margin-top: 18px }
+.setup .btn, .setup .console, .setup summary { min-height: 44px }
+.setup .console, .setup .copy-row, .setup .rule-actions, .setup summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px
+}
+.setup .console { width: fit-content; margin: 10px 0 -8px }
+.setup .console::after { content: "↗" }
+.setup .console:hover, .setup .file:hover { text-decoration: underline }
+.setup .copy-row, .setup .settings, .setup .indexes { padding: 10px 14px; background: #f5f8f6; border-radius: 10px }
+.setup .copy-row { margin-top: 14px; justify-content: space-between }
+.setup code { font-size: 14px; user-select: all }
+.setup .copy-row button { padding-inline: 12px }
+.setup .settings dt { color: var(--sub) }
+.setup .rule-actions { gap: 18px; margin: 16px 0 }
+.setup .rule-actions a { margin: 0 }
+.setup summary { cursor: pointer; font-size: 14px; margin: 6px 0 -8px; color: var(--sub) }
+.setup summary::after { content: "+"; margin-left: auto; font-size: 20px }
+.setup details[open] summary::after { content: "−" }
+.setup pre {
+  max-height: 320px; overflow: auto; background: #132b20; color: white;
+  font-size: 13px; padding: 16px; border-radius: 10px; letter-spacing: normal; user-select: all
+}
+.setup .indexes dt { font-weight: 700 }
+.setup .indexes dd { color: var(--sub); text-align: left; font-weight: 400; margin: 3px 0 6px }
+.setup .indexes dd + dt { margin-top: 12px }
+.setup .finish { border-radius: var(--radius); background: var(--pale) }
+.setup .finish a { margin-top: 20px }
+.setup #copy-status:not(:empty) {
+  position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: max-content; max-width: 90%; padding: 12px 18px; border-radius: 10px;
+  background: #1b3028; color: white; font-size: 14px; pointer-events: none
+}
+@media (min-width: 820px) {
+  .setup .setup-grid { grid-template-columns: minmax(0,1fr) 310px; gap: 24px }
+  .setup .status { grid-column: 2; grid-row: 1; position: sticky; top: 18px }
+  .setup .steps { grid-column: 1; grid-row: 1 }
+  .setup h1 { font-size: 30px }
+}

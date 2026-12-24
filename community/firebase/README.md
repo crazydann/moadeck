@@ -1,6 +1,10 @@
 # 모아덱 Firebase 연결
 
-현재 GitHub Pages는 `gh-pages` 브랜치 루트를 배포합니다. [사이트](https://crazydann.github.io/moadeck/)에 ‘체험판’이 표시되면 브라우저 단독 저장 모드입니다. 운영용 웹 앱 설정을 적용하기 전까지 Firebase 요청을 보내지 않습니다.
+현재 GitHub Pages는 `gh-pages` 브랜치 루트를 배포합니다. [사이트](https://crazydann.github.io/moadeck/)에 ‘체험판’이 표시되면 브라우저 단독 저장 모드입니다. [설정 화면](https://crazydann.github.io/moadeck/setup.html)에서 연결 상태와 복사할 규칙을 확인할 수 있습니다.
+
+운영용 빌드는 페이지를 열 때 Firebase 인증에 `crazydann.github.io`가 등록되어 있는지 확인합니다. 등록된 경우 공개 글 한 건의 작성 시각만 요청해 조회 가능 여부를 확인합니다. 확인이 실패하면 체험판 안내를 표시합니다. 콘솔 설정이나 연결 오류를 해결한 뒤 페이지를 새로고침하면 공동 피드를 엽니다. 실제 Google 로그인 허용 여부와 게시한 보안 규칙의 내용은 관리자가 콘솔에서 별도로 확인해야 합니다.
+
+기존 글은 [체험판 전용 주소](https://crazydann.github.io/moadeck/?trial=1)에서 같은 브라우저로 다시 볼 수 있습니다. 이 경로와 공개 설정을 생략한 정적 빌드는 Firebase에 요청을 보내지 않습니다.
 
 ## 1. 모아덱 전용 프로젝트 만들기
 
@@ -16,7 +20,7 @@
 **콘솔에서 설정하기**
 
 - Firestore Database → 규칙에서 [firestore.rules](firestore.rules)의 전체 내용을 새 프로젝트에 게시합니다. 누구나 쓰기를 허용하는 테스트 모드는 사용하지 마세요.
-- 색인 → 복합 색인에서 컬렉션 ID를 `posts`, 쿼리 범위를 컬렉션으로 설정하고 아래 두 색인을 만듭니다. 두 색인이 모두 사용 설정될 때까지 기다립니다.
+- 색인 → 복합 색인에서 컬렉션 ID를 `posts`, 쿼리 범위를 컬렉션으로 설정하고 아래 두 색인을 만듭니다. 색인 누락 오류가 발생하면 공개 글 50개까지는 브라우저에서 정렬합니다. 공개 글이 51개 이상이면 색인 없이 최신순과 최근 댓글순을 보장할 수 없어 설정 안내를 표시합니다. 초기에 두 색인을 미리 만들어 두면 읽기 횟수도 줄일 수 있습니다.
 
 | 색인 | 필드 순서와 방향 |
 |---|---|
@@ -30,7 +34,7 @@
 ```sh
 cd community/firebase
 npx firebase-tools@16.0.1 login
-npx firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes --project 모아덱_전용_프로젝트_ID
+npx firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes --project moadeck-82064
 ```
 
 ## 3. 웹 앱 연결
@@ -62,6 +66,8 @@ Node.js 24, Java 25 이상, Python Playwright와 Chromium이 필요합니다. �
 ```sh
 cd community/firebase
 npm ci
+python ../checks/pages_setup.py
+node --test test/feed.mjs
 npx firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-moadeck 'npm test && python ../checks/firestore_ui.py'
 ```
 

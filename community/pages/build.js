@@ -17,16 +17,25 @@ for (const file of [
   copyFileSync(join(source, file), join(out, file));
 }
 const config = process.argv[3];
+const connected = config && config !== '--emulator';
 let connections = "connect-src 'none'";
 if (config) {
   const { bundle } = await import('../firebase/bundle.js');
   connections = await bundle(out, config);
-} else {
+}
+if (connected) {
+  for (const file of ['status.js', 'setup.js', 'setup.css']) {
+    copyFileSync(join(import.meta.dirname, file), join(out, file));
+  }
+  copyFileSync(join(import.meta.dirname, 'connected.js'), join(out, 'mode.js'));
+  copyFileSync(join(import.meta.dirname, '../firebase/firestore.rules'), join(out, 'firestore.rules'));
+}
+if (!config || connected) {
   copyFileSync(join(import.meta.dirname, 'routes.js'), join(out, 'routes.js'));
-  copyFileSync(join(import.meta.dirname, 'trial.js'), join(out, 'mode.js'));
+  copyFileSync(join(import.meta.dirname, 'trial.js'), join(out, connected ? 'trial.js' : 'mode.js'));
   copyFileSync(join(import.meta.dirname, '../server/validation.js'), join(out, 'validation.js'));
 }
-const html = readFileSync(join(source, 'index.html'), 'utf8')
+let html = readFileSync(join(source, 'index.html'), 'utf8')
   .replaceAll('href="/', 'href="./')
   .replaceAll('src="/', 'src="./')
   .replace(
@@ -37,10 +46,19 @@ const html = readFileSync(join(source, 'index.html'), 'utf8')
   )
   .replace(
     '</header>',
-    config
+    config === '--emulator'
       ? '</header>'
       : `</header>
-  <div class="trial-note"><strong>체험판</strong> 글과 댓글은 이 브라우저에만 저장되며 다른 사람에게 보이지 않아요.</div>`,
+  <div class="trial-note"${connected ? ' hidden' : ''}><strong>체험판</strong> 글과 댓글은 이 브라우저에만 저장되며 다른 사람에게 보이지 않아요.${
+    connected ? ' <a href="./setup.html" target="_blank" rel="noopener">연결 상태 확인</a>' : ''
+  }</div>`,
   );
+if (connected) {
+  // The connection check runs before the app mounts.
+  html = html.replace(
+    '<noscript>',
+    '<p role="status" class="muted">모아덱을 불러오는 중이에요…</p><noscript>',
+  );
+}
 writeFileSync(join(out, 'index.html'), html);
 writeFileSync(join(out, '.nojekyll'), '');

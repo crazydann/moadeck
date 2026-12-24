@@ -4,9 +4,9 @@
 
 직접 만든 서비스를 소개하고 사용자의 피드백을 받는 한국어 커뮤니티입니다. 현재 `community/`는 요청 본문을 기반으로 독립 구현한 개발 버전입니다. Starter ZIP과 상세 기획서는 확보되지 않아 원본 서비스의 코드와 데이터 이관은 남아 있습니다.
 
-[모아덱 GitHub Pages](https://crazydann.github.io/moadeck/) · [Google 로그인과 Firestore 연결 방법](community/firebase/README.md)
+[모아덱 GitHub Pages](https://crazydann.github.io/moadeck/) · [실시간 연결 확인과 보안 규칙 복사](https://crazydann.github.io/moadeck/setup.html) · [Google 로그인과 Firestore 연결 방법](community/firebase/README.md)
 
-GitHub Pages의 체험판은 이 브라우저에서만 데이터를 저장합니다. 운영용 Firebase 빌드에서는 Google 계정과 공개 닉네임을 사용합니다. 아래의 로컬 Node 서버는 별도 SQLite 파일과 닉네임 로그인으로 동작합니다.
+GitHub Pages는 Firebase 인증의 승인된 도메인과 Firestore 공개 글 조회를 확인한 뒤 공동 피드를 엽니다. 연결을 확인할 수 없으면 이 브라우저에만 저장하는 체험판이 열립니다. [체험판 글](https://crazydann.github.io/moadeck/?trial=1)은 자동으로 공개되지 않습니다. 공동 피드는 Google 계정과 공개 닉네임을 사용합니다. 아래의 로컬 Node 서버는 별도 SQLite 파일과 닉네임 로그인으로 동작합니다.
 
 ## 로컬 서버 시작하기
 
@@ -100,4 +100,4 @@ node community/pages/build.js ../moadeck-static
 python community/checks/pages.py
 ```
 
-배포 시에는 출력 폴더 안의 파일만 별도 Pages 브랜치 루트에 둡니다. `/moadeck/#/write`와 같은 해시 주소를 사용하므로 서버의 경로 재작성 없이 새로고침할 수 있습니다. API와 회원 기능이 필요한 운영 버전은 위의 Node 또는 Workers 실행 절차를 따릅니다.
+배포 시에는 출력 폴더 안의 파일만 별도 Pages 브랜치 루트에 둡니다. `/moadeck/#/write`와 같은 해시 주소를 사용하므로 서버의 경로 재작성 없이 새로고침할 수 있습니다. Pages에서 공동 피드를 사용하려면 [Firebase 빌드](community/firebase/README.md)를 배포하세요.

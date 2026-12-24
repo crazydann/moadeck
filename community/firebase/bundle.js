@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 function webConfig(file) {
@@ -22,14 +22,22 @@ export async function bundle(out, file) {
   const config = emulator
     ? { projectId: 'demo-moadeck', apiKey: 'demo-moadeck', authDomain: 'localhost' }
     : webConfig(file);
+  if (!emulator) {
+    writeFileSync(join(out, 'web-config.js'), `export default ${JSON.stringify(config)};\n`);
+    const guide = readFileSync(join(import.meta.dirname, '../pages/setup.html'), 'utf8');
+    writeFileSync(join(out, 'setup.html'), guide.replaceAll('moadeck-82064', config.projectId));
+  }
   await build({
     entryPoints: [join(import.meta.dirname, 'client.js')],
     bundle: true,
     format: 'esm',
     platform: 'browser',
     minify: true,
-    outfile: join(out, 'mode.js'),
-    define: { __EMULATOR__: JSON.stringify(emulator), __WEB_CONFIG__: JSON.stringify(config) },
+    outfile: join(out, emulator ? 'mode.js' : 'firebase.js'),
+    banner: emulator ? {} : { js: "import __WEB_CONFIG__ from './web-config.js';" },
+    define: emulator
+      ? { __EMULATOR__: 'true', __WEB_CONFIG__: JSON.stringify(config) }
+      : { __EMULATOR__: 'false' },
   });
   return emulator
     ? "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8787"
