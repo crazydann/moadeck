@@ -1,15 +1,75 @@
-"""python checks/ui.py — 별도 임시 DB에서 실행하는 모아덱 Chromium 회귀 검사."""
+"""python checks/ui.py [--worker] — 임시 DB에서 실행하는 모아덱 Chromium 회귀 검사."""
 
+import argparse
+import json
 import os
 import re
 import secrets
 import shutil
+import signal
+import socket
 import subprocess
 import tempfile
-from contextlib import contextmanager
+import time
+from contextlib import contextmanager, suppress
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+
+
+COMMUNITY = Path(__file__).resolve().parents[1]
+
+
+def wait_for_worker(server, port):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if server.poll() is not None:
+            raise RuntimeError(f'Wrangler가 종료됐어요. 종료 코드 {server.returncode}')
+        connection = HTTPConnection('127.0.0.1', port, timeout=1)
+        try:
+            connection.request('GET', '/api/posts')
+            response = connection.getresponse()
+            if response.status != 200 or json.load(response) != {'posts': [], 'total': 0}:
+                raise RuntimeError('Worker의 임시 DB에서 빈 피드를 확인하지 못했어요.')
+            return
+        except (OSError, HTTPException):
+            time.sleep(0.2)
+        finally:
+            connection.close()
+    raise TimeoutError('30초 안에 로컬 Worker가 시작되지 않았어요.')
+
+
+@contextmanager
+def worker_server():
+    if not (COMMUNITY.parent / 'wrangler.jsonc').is_file():
+        raise FileNotFoundError('저장소 루트에 wrangler.jsonc 파일이 필요해요.')
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+    with tempfile.TemporaryDirectory(prefix='moadeck-worker-') as folder:
+        env = dict(os.environ, CI='true', CLOUDFLARE_CF_FETCH_ENABLED='false',
+                   WRANGLER_SEND_METRICS='false', WRANGLER_HIDE_BANNER='true',
+                   WRANGLER_WRITE_LOGS='false', XDG_CONFIG_HOME=folder,
+                   WRANGLER_CACHE_DIR=folder, WRANGLER_REGISTRY_PATH=folder + '/registry')
+        server = subprocess.Popen(
+            ['wrangler', 'dev', '--local', '--port', str(port), '--ip', '127.0.0.1',
+             '--persist-to', folder, '--log-level', 'error'],
+            cwd=COMMUNITY.parent, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+        )
+        try:
+            wait_for_worker(server, port)
+            yield f'http://127.0.0.1:{port}'
+        finally:
+            # Wrangler가 실행한 workerd와 빌드 프로세스도 함께 종료한다.
+            with suppress(ProcessLookupError):
+                os.killpg(server.pid, signal.SIGTERM)
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                with suppress(ProcessLookupError):
+                    os.killpg(server.pid, signal.SIGKILL)
+                server.wait()
 
 
 @contextmanager
@@ -18,7 +78,7 @@ def test_server():
         env = dict(os.environ, HOST='127.0.0.1', PORT='0',
                    MOA_DB=str(Path(folder) / 'example.sqlite'))
         server = subprocess.Popen(
-            ['node', 'start.js'], cwd=Path(__file__).resolve().parents[1],
+            ['node', 'start.js'], cwd=COMMUNITY,
             env=env, stdout=subprocess.PIPE, text=True,
         )
         try:
@@ -144,7 +204,10 @@ def exercise(author, reader):
 
 
 def main():
-    with test_server() as origin, sync_playwright() as api:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--worker', action='store_true', help='로컬 Wrangler Worker로 검사')
+    launch = worker_server if parser.parse_args().worker else test_server
+    with launch() as origin, sync_playwright() as api:
         browser = api.chromium.launch(executable_path=shutil.which('chromium'))
         errors = []
 

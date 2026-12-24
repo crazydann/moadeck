@@ -66,15 +66,15 @@ export function feed(db, params, user) {
 export function createPost(db, user, input) {
   const { type, title, body, url, feedback, tags } = postFields(input);
   const now = new Date().toISOString();
-  const { lastInsertRowid } = db
+  const { id } = db
     .prepare(
       `
     INSERT INTO posts(author_id,type,title,body,url,feedback,tags,created_at,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?)
+    VALUES(?,?,?,?,?,?,?,?,?) RETURNING id
   `,
     )
-    .run(user.id, type, title, body, url, feedback, tags, now, now);
-  return { post: lookup(db, lastInsertRowid, user) };
+    .get(user.id, type, title, body, url, feedback, tags, now, now);
+  return { post: lookup(db, id, user) };
 }
 
 const commentQuery = `
@@ -91,14 +91,14 @@ function addComment(db, user, postId, input) {
       .get(parentId, postId);
     check(parent, '이 게시글에 있는 첫 단계 댓글에만 답글을 쓸 수 있어요.');
   }
-  const { lastInsertRowid } = db
+  const { id } = db
     .prepare(
       `
-    INSERT INTO comments(post_id,author_id,parent_id,body,created_at) VALUES(?,?,?,?,?)
+    INSERT INTO comments(post_id,author_id,parent_id,body,created_at) VALUES(?,?,?,?,?) RETURNING id
   `,
     )
-    .run(postId, user.id, parentId, body, new Date().toISOString());
-  return { comment: withAuthor(db.prepare(commentQuery + ' WHERE c.id=?').get(lastInsertRowid)) };
+    .get(postId, user.id, parentId, body, new Date().toISOString());
+  return { comment: withAuthor(db.prepare(commentQuery + ' WHERE c.id=?').get(id)) };
 }
 
 export function postAction(db, user, id, action, input) {

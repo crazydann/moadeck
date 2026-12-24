@@ -7,7 +7,7 @@ const sessionSeconds = 30 * 24 * 60 * 60;
 const digest = (token) => createHash('sha256').update(token).digest();
 
 // Bound the number of expensive password checks as well as writes per client.
-// This service runs as a single process. Do not trust a client-supplied forwarding address.
+// Counters are local to one Node process or Durable Object instance.
 export function rateLimiter() {
   const counts = new Map();
   let resetAt = Date.now() + 60_000;
@@ -47,7 +47,7 @@ function setSession(db, req, res, user) {
   const now = Date.now();
   db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now);
   if (previous) db.prepare('DELETE FROM sessions WHERE digest=?').run(previous);
-  const secure = req.socket.encrypted || req.headers.origin?.startsWith('https://');
+  const secure = req.secure || req.headers.origin?.startsWith('https://');
   const token = user ? randomBytes(32).toString('base64url') : '';
   if (user) {
     db.prepare('INSERT INTO sessions(digest,user_id,expires_at) VALUES(?,?,?)').run(
@@ -56,7 +56,7 @@ function setSession(db, req, res, user) {
       now + sessionSeconds * 1000,
     );
   }
-  res.setHeader(
+  res.set(
     'Set-Cookie',
     `moadeck=${token}; Path=/; Max-Age=${user ? sessionSeconds : 0}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`,
   );
@@ -65,7 +65,7 @@ function setSession(db, req, res, user) {
 
 export async function authenticate(db, req, res, action, input, limit) {
   if (action === 'logout') return setSession(db, req, res, null);
-  limit('auth:' + req.socket.remoteAddress, 30);
+  limit('auth:' + req.clientIP, 30);
   const { name, password } = credentials(input);
   const existing = db.prepare('SELECT * FROM users WHERE name=?').get(name);
   const signup = action === 'signup';
