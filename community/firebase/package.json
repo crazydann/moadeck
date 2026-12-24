@@ -1,0 +1,11 @@
+{
+  "name": "moadeck-firebase",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "test": "node --test test/rules.mjs"
+  },
+  "dependencies": {"firebase": "13.5.1"},
+  "devDependencies": {"@firebase/rules-unit-testing": "6.0.0", "esbuild":"0.28.2"}
+}

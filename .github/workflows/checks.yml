@@ -1,0 +1,44 @@
+name: MoaDeck checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: community/firebase
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npx --yes firebase-tools@16.0.1 emulators:exec --only firestore --project demo-moadeck 'npm test'
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm --prefix community test
+      - name: Verify live GitHub Pages site
+        run: |
+          curl --fail --retry 3 --silent --show-error https://crazydann.github.io/moadeck/ -o "$RUNNER_TEMP/home.html"
+          grep -q '모아덱' "$RUNNER_TEMP/home.html"
+          curl --fail --retry 3 --silent --show-error https://crazydann.github.io/moadeck/app.js -o "$RUNNER_TEMP/app.js"
+          node --input-type=module --check < "$RUNNER_TEMP/app.js"

@@ -3,3 +3,9 @@
 .env*
 node_modules/
 *.sqlite*
+.firebase/
+firebase-debug*.log
+firestore-debug*.log
+ui-debug*.log
+firebase-config*.json
+*service-account*.json
