@@ -320,3 +320,4 @@ dialog::backdrop { background:#0b271e66 }
   .analytics-settings:not([hidden]) { margin:-75px auto 96px }
   body:has(#editor) .analytics-settings:not([hidden]) { margin:-12px auto 32px }
 }
+.email-login { width:100%; margin-top:12px; border:1px solid var(--green); color:var(--green) }
