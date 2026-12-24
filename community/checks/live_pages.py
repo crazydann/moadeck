@@ -4,15 +4,45 @@ import re
 import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
 
 BASE = 'https://crazydann.github.io/moadeck/'
 CODES = {'ok', 'missing', 'disabled', 'denied', 'key', 'quota', 'network', 'unknown', 'pending', 'index'}
 
 
+def index_status(response):
+    # Never log a request URL, a post or an unfiltered Firebase error.
+    try:
+        body = response.json()
+    except (ValueError, PlaywrightError):
+        return 'unknown'
+    rows = body if isinstance(body, list) else [body]
+    error = next((row['error'] for row in rows if isinstance(row, dict) and row.get('error')), None)
+    if not error:
+        return 'ok' if response.ok and isinstance(body, list) else 'unknown'
+    message = error.get('message', '').lower()
+    if error.get('status') == 'FAILED_PRECONDITION' and 'index' in message:
+        if 'building' in message or 'not ready' in message:
+            return 'building'
+        if 'create' in message and 'requires' in message:
+            return 'missing'
+        return 'index'
+    return 'unknown'
+
+
 def check_setup(page):
+    probes = {}
+
     def asset_status(response):
         parsed = urlsplit(response.url)
+        if (parsed.hostname == 'firestore.googleapis.com' and parsed.path.endswith('/documents:runQuery')
+                and response.request.method == 'POST'):
+            order = response.request.post_data_json['structuredQuery'].get('orderBy', [])
+            fields = [item['field']['fieldPath'] for item in order]
+            if fields == ['createdAt']:
+                probes['latest'] = response
+            elif fields == ['lastCommentAt', 'createdAt']:
+                probes['comments'] = response
         if parsed.hostname == 'crazydann.github.io' and not response.ok:
             name = Path(parsed.path).name
             if name in {'setup.html', 'firestore.rules', 'status.js', 'setup.js', 'web-config.js'}:
@@ -32,6 +62,8 @@ def check_setup(page):
             raise AssertionError('정의되지 않은 연결 상태입니다.')
         values.append(f'{name}={code}')
     print('::notice title=Firebase setup::' + ' '.join(values))
+    for name, probe in probes.items():
+        print(f'::notice title=Firestore index::{name}={index_status(probe)}')
     expect(page.locator('#copy-rules')).to_be_enabled(timeout=10000)
     rules = Path(__file__).resolve().parents[1] / 'firebase/firestore.rules'
     if page.locator('#rules').text_content() != rules.read_text():
@@ -58,6 +90,14 @@ with sync_playwright() as runner:
                 raise AssertionError(f'{width}px에서 가로 스크롤이 생깁니다.')
             mode = 'trial' if page.locator('.trial-note').is_visible() else 'firebase'
             print(f'::notice title=GitHub Pages::{width}px mode={mode}')
+            if mode == 'firebase':
+                stage = f"{width}px comments"
+                sort = page.get_by_role('combobox', name='정렬')
+                expect(sort).to_have_value('latest')
+                sort.select_option('comments')
+                expect(page.locator('#main[aria-busy=true]')).to_have_count(0, timeout=20000)
+                expect(sort).to_have_value('comments')
+                expect(page.locator('.feed-title h2')).to_have_text('커뮤니티')
             stage = f"{width}px guide"
             page.locator('.banner a').click()
             expect(page.locator('.guide h1')).to_have_text('모아덱 이용 가이드')
