@@ -1,6 +1,5 @@
 """로컬 Auth(9099)·Firestore(8787) 에뮬레이터 전용 화면 검사."""
 
-import os
 import re
 import secrets
 import shutil
@@ -138,7 +137,7 @@ def main():
             ws.close()
 
         def new_browser(width):
-            browser = api.chromium.launch() if 'CI' in os.environ else api.chromium.launch(executable_path=shutil.which('chromium'))
+            browser = api.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
             stack.callback(browser.close)
             context = browser.new_context(service_workers='block', viewport={'width': width, 'height': 800})
             context.route('**/*', local_only)
