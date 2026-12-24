@@ -13,26 +13,32 @@ jobs:
       run:
         working-directory: community/firebase
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
       - run: npm ci --no-audit --no-fund
-      - run: npx --yes firebase-tools@16.0.1 emulators:exec --only firestore --project demo-moadeck 'npm test'
+      - name: Firestore access rules
+        run: |
+          set -o pipefail
+          npx --yes firebase-tools@16.0.1 emulators:exec --only firestore --project demo-moadeck 'npm test' 2>&1 | tee "$RUNNER_TEMP/rules.log" || {
+            grep -Ei 'error|failed|not ok|denied|✖|unsupported|exception|expected|test at|invalid' "$RUNNER_TEMP/rules.log" | tail -15 | cut -c1-480 | sed 's/^/::error::/'
+            exit 1
+          }
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm --prefix community test
