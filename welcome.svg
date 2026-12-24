@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 180" stroke="#19392d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <defs>
+    <g id="pocket" stroke="none">
+      <rect width="27" height="27" rx="8" fill="#efa329"/>
+      <rect y="4" width="27" height="23" rx="7" fill="#ffb82f"/>
+    </g>
+    <path id="spark" fill="#ffcb33" stroke-width="2" d="M0 -13Q1 -2 11 0Q1 2 0 13Q-2 2 -11 0Q-2 -2 0 -13Z"/>
+  </defs>
+  <ellipse cx="223" cy="163" rx="177" ry="10" fill="#acdcbf" stroke="none"/>
+  <use href="#spark" x="73" y="94"/>
+  <use href="#spark" transform="translate(340 75) scale(.7)"/>
+  <use href="#spark" transform="translate(244 31) scale(.7)"/>
+  <g transform="translate(131 31) rotate(-8 64 64)">
+    <rect x="-7" y="2" width="126" height="126" rx="34" fill="#e29329"/>
+    <rect width="126" height="126" rx="32" fill="#ffda56"/>
+    <path d="M7 38Q5 7 35 7H72" stroke="#fff4ad" stroke-width="5"/>
+    <use href="#pocket" x="15" y="15"/><use href="#pocket" x="49" y="15"/><use href="#pocket" x="83" y="15"/>
+    <use href="#pocket" x="15" y="49"/><use href="#pocket" x="49" y="49"/><use href="#pocket" x="83" y="49"/>
+    <use href="#pocket" x="15" y="83"/><use href="#pocket" x="49" y="83"/><use href="#pocket" x="83" y="83"/>
+    <path d="M49 52v6M86 52v6" stroke-width="7"/>
+    <path d="M59 62q8 13 17 0"/>
+    <path d="M32 66h8M94 66h8" stroke="#ff8964" stroke-width="7"/>
+    <path d="M10 87Q-8 104 -21 75C-25 64 -42 70 -39 83C-31 118 0 124 14 110" fill="#ffda56"/>
+    <path d="m-47 62 -7 -7m17 2 -3 -10"/>
+  </g>
+  <path d="M167 159q1 -21 18 -20q18 1 16 20Z" fill="#ffda56"/>
+  <path d="M190 154h120v9H192Q185 163 185 154Z" fill="#a3dcb8"/>
+  <path d="M217 156l15 -61q2 -7 8 -7h93q8 0 6 8l-15 60q-2 7 -9 7h-101Z" fill="#147855"/>
+  <path d="M212 155l15 -61q2 -7 8 -7h92q8 0 6 8l-15 60Z" fill="#37b77e"/>
+  <path d="M275 107Q274 119 286 121Q273 123 268 135Q269 123 257 121Q270 119 275 107" fill="white" stroke="none"/>
+  <g transform="translate(268 16) rotate(7)">
+    <path d="M24 0h23a22 22 0 0 1 0 44h-17l-16 10 2 -11Q0 39 0 22A22 22 0 0 1 24 0Z" fill="#fff"/>
+    <path d="M21 22h.1m13 0h.1m13 0h.1" stroke-width="7" stroke="#18845b"/>
+  </g>
+  <g transform="translate(357 74)">
+    <path d="M20 56q-4 -33 -26 -31q-9 20 26 31" fill="#49bd7a"/>
+    <path d="M20 56q0 -41 31 -41q2 25 -31 41" fill="#22915a"/>
+    <path d="M16 31Q-1 2 16 -3q20 4 4 34v24" fill="#82d583"/>
+    <path d="M1 54h39l-4 30q-1 5 -6 5h-20q-5 0 -5 -5Z" fill="#fff9e7"/>
+    <rect x="-2" y="52" width="45" height="9" rx="4" fill="#ffcc45"/>
+  </g>
+  <path d="M70 163h331M52 163h7" stroke-width="2.5"/>
+  <path d="M97 146Q32 146 34 132Q35 121 47 128Q61 137 25 147" stroke-dasharray="4 6" stroke-width="2" stroke="#72b699"/>
+</svg>

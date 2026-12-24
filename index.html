@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>모아덱 · MoaDeck</title>
+  <meta name="description" content="직접 만든 서비스를 공유하고, 사용해 보고, 피드백을 주고받는 커뮤니티 모아덱">
+  <link rel="icon" href="./logo.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 이동</a>
+  <header id="header"></header>
+  <div class="trial-note"><strong>체험판</strong> 글과 댓글은 이 브라우저에만 저장되며 다른 사람에게 보이지 않아요.</div>
+  <main id="main" tabindex="-1" class="wrap">
+    <noscript>모아덱을 이용하려면 자바스크립트를 켜 주세요.</noscript>
+  </main>
+  <nav id="mobile" aria-label="모바일 메뉴"></nav>
+  <dialog aria-labelledby="dialog-heading"></dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>

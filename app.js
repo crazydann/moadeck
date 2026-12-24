@@ -1,0 +1,405 @@
+import { route, localTrial, localRequest, hrefFor } from './mode.js';
+import { avatar, cta, esc, icon, message } from './common.js';
+import { feed, guide, listHref, listOptions, saveButton } from './feed.js';
+import { commentForm, detail, editor, updateEditor } from './post.js';
+
+const $ = (selector) => document.querySelector(selector);
+const main = $('#main');
+const dialog = $('dialog');
+const isList = () => ['/', '/saved', '/mine'].includes(route().pathname);
+let user,
+  version = 0,
+  toastTimer,
+  afterLogin;
+
+async function api(path, method = 'GET', data) {
+  if (localTrial) return localRequest(path, method, data);
+  let response, result;
+  try {
+    response = await fetch('/api/' + path, {
+      method,
+      headers: data ? { 'Content-Type': 'application/json' } : {},
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(15000),
+    });
+    result = await response.json();
+  } catch {
+    throw new Error('서버에 연결하지 못했어요. 연결 상태를 확인해 주세요.');
+  }
+  if (!response.ok) {
+    if (response.status === 401 && path !== 'login') {
+      user = null;
+      header();
+    }
+    throw Object.assign(new Error(result.error), { status: response.status });
+  }
+  return result;
+}
+
+function toast(text) {
+  clearTimeout(toastTimer);
+  $('#toast').textContent = text;
+  toastTimer = setTimeout(() => ($('#toast').textContent = ''), 2600);
+}
+
+function header() {
+  const routes = [
+    ['/', 'home', '커뮤니티'],
+    ['/saved', 'saved', '저장함'],
+    ['/mine', 'mine', '내 글'],
+  ];
+  function links(mobile) {
+    return routes
+      .map(
+        ([
+          href,
+          symbol,
+          name,
+        ]) => `<a href="${href}" ${route().pathname === href ? 'aria-current="page"' : ''}>
+      ${mobile ? icon(symbol) : ''}${name}</a>`,
+      )
+      .join('');
+  }
+  const q = isList() ? listOptions().q : '';
+  $('#header').innerHTML = `<div class="wrap top">
+    <a href="/" class="logo" aria-label="모아덱 홈"><img src="${localTrial ? './' : '/'}logo.svg" alt="">MoaDeck</a>
+    <nav aria-label="주 메뉴">${links(false)}</nav>
+    <form id="search" role="search" class="${q ? 'show' : ''}">
+      <button aria-label="검색">${icon('search', 19)}</button>
+      <input name="q" aria-label="게시글 검색" placeholder="서비스, 게시글 검색" maxlength="100" value="${esc(q)}">
+      <kbd>/</kbd><button type="button" class="clear" data-clear aria-label="검색 지우기">${icon('close', 17)}</button>
+    </form>
+    <button class="toggle-search" aria-label="검색 열기" data-search>${icon('search')}</button>
+    ${
+      localTrial
+        ? ''
+        : user
+          ? `<div class="profile">
+      <button data-profile aria-label="내 계정" aria-expanded="false">${avatar(user)}${icon('down', 15)}</button>
+      <div hidden><strong>${esc(user.name)}</strong><a href="/mine">내 글</a><button data-logout>로그아웃</button></div>
+    </div>`
+          : '<button data-login>로그인</button>'
+    }
+    ${cta(isList() ? listOptions().type : '')}
+  </div>`;
+  $('#mobile').innerHTML =
+    links(true) +
+    `<a href="/guide" ${route().pathname === '/guide' ? 'aria-current="page"' : ''}>${icon('book')}가이드</a>`;
+}
+
+function modal(title, html) {
+  dialog.innerHTML = `<div class="modal-head"><h2 id="dialog-heading">${title}</h2>
+    <button data-close aria-label="닫기">${icon('close')}</button></div>${html}`;
+  if (!dialog.open) dialog.showModal();
+}
+function login(callback = () => render(), signup = false) {
+  afterLogin = callback;
+  const title = signup ? '회원가입' : '로그인';
+  modal(
+    '모아덱 ' + title,
+    `<form id="auth" data-action="${signup ? 'signup' : 'login'}" method="post">
+    <label>닉네임<input name="name" required minlength="2" maxlength="16" autocomplete="username"
+      placeholder="한글, 영문, 숫자, 밑줄 2~16자"></label>
+    <label>비밀번호<input type="password" name="password" required minlength="8" maxlength="128"
+      placeholder="8자 이상" autocomplete="${signup ? 'new' : 'current'}-password"></label>
+    ${signup ? '<p class="muted">닉네임은 공개되며 로그인할 때 사용해요. 비밀번호 찾기는 아직 지원하지 않아요.</p>' : ''}
+    <p role="alert" class="error"></p>
+    <button type="submit" class="btn primary">${title}</button></form>
+    <p class="switch">${signup ? '이미 계정이 있나요?' : '모아덱이 처음인가요?'}
+      <button data-switch>${signup ? '로그인' : '회원가입'}</button></p>`,
+  );
+  $('#auth input').focus();
+}
+dialog.addEventListener('close', () => {
+  if (!dialog.open) {
+    dialog.replaceChildren();
+    afterLogin = null;
+  }
+});
+
+function navigate(url, replace = false) {
+  const from = isList() ? route().pathname + route().search : history.state?.from;
+  history[replace ? 'replaceState' : 'pushState']({ from }, '', hrefFor(url));
+  return render();
+}
+
+async function render(anchor = route().hash.slice(1)) {
+  const request = ++version;
+  dialog.close();
+  const path = route().pathname;
+  const options = listOptions();
+  const back = history.state?.from || '/';
+  const postId = path.match(/^\/posts\/(\d+)/)?.[1];
+  const edit = path.endsWith('/edit');
+  const writing = edit || path === '/write';
+  main.inert = true;
+  main.setAttribute('aria-busy', 'true');
+  try {
+    const me = await api('me');
+    if (request !== version) return;
+    user = me.user;
+    header();
+    let content;
+    if (!user && (writing || options.scope !== 'all')) {
+      content = message(
+        '로그인이 필요해요',
+        '로그인 후 이용할 수 있어요.',
+        '<button data-login class="btn primary">로그인</button>',
+        'mine',
+      );
+    } else if (path === '/guide') {
+      content = guide();
+    } else if (postId) {
+      const data = await api('posts/' + postId);
+      if (edit && data.post.author.id !== user.id) throw new Error('작성자만 수정할 수 있어요.');
+      content = edit ? editor(data.post.type, data.post, '/posts/' + postId) : detail(data, user, back);
+    } else if (writing) {
+      content = editor(options.type || 'made', undefined, back);
+    } else {
+      const data = await api('posts?' + new URLSearchParams(options));
+      if (request !== version) return;
+      if (options.page > 1 && !data.posts.length) return navigate(listHref({ page: 1 }), true);
+      content = feed(data, options);
+    }
+    if (request !== version) return;
+    main.innerHTML = content;
+    if ($('#editor')) updateEditor($('#editor'));
+  } catch (err) {
+    if (request !== version) return;
+    header();
+    main.innerHTML = message(
+      err.status === 404 ? '게시글을 찾을 수 없어요' : '화면을 열지 못했어요',
+      err.status === 404 ? '삭제된 글이거나 주소가 잘못됐어요.' : err.message,
+      '<a class="btn outline" href="/">홈으로</a> <button class="btn primary" data-retry>다시 시도</button>',
+    );
+  }
+  if (localTrial) {
+    for (const link of document.querySelectorAll('a[href^="/"]')) {
+      link.setAttribute('href', hrefFor(link.getAttribute('href')));
+    }
+  }
+  main.removeAttribute('aria-busy');
+  main.inert = false;
+  document.title = (main.querySelector('h1,h2')?.textContent || '커뮤니티') + ' · 모아덱';
+  main.focus({ preventScroll: true });
+  const target = anchor && document.getElementById(anchor);
+  if (target) target.scrollIntoView({ block: 'start' });
+  else window.scrollTo(0, 0);
+}
+
+function searchFocus() {
+  $('#search').classList.add('show');
+  $('#search input').focus();
+}
+
+function closeProfile() {
+  const profile = $('[data-profile]');
+  if (!profile) return;
+  profile.setAttribute('aria-expanded', 'false');
+  profile.nextElementSibling.hidden = true;
+}
+
+async function share(id) {
+  const url = new URL('/posts/' + id, location.origin).href;
+  if (navigator.share) {
+    try {
+      return await navigator.share({ url });
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('게시글 링크를 복사했어요.');
+  } catch {
+    modal('게시글 공유', `<label>링크를 복사해 주세요.<input readonly value="${esc(url)}"></label>`);
+    $('dialog input').select();
+  }
+}
+
+async function save(button) {
+  const { save: id } = button.dataset;
+  const remove = button.getAttribute('aria-pressed') === 'true';
+  const { saved } = await api(`posts/${id}/save`, remove ? 'DELETE' : 'PUT');
+  if (!button.isConnected) return;
+  if (!saved && route().pathname === '/saved') await render();
+  else button.outerHTML = saveButton(id, saved);
+  toast(saved ? '저장함에 담았어요.' : '저장함에서 뺐어요.');
+}
+
+async function handle(button) {
+  const data = button.dataset;
+  if ('profile' in data) {
+    const menu = button.nextElementSibling;
+    menu.hidden = !menu.hidden;
+    button.setAttribute('aria-expanded', String(!menu.hidden));
+  }
+  if ('search' in data) searchFocus();
+  if ('clear' in data) {
+    $('#search input').value = '';
+    $('#search').classList.remove('show');
+    if (isList() && listOptions().q) navigate(listHref({ q: '' }));
+  }
+  if ('login' in data) login();
+  if ('switch' in data) login(afterLogin, $('#auth').dataset.action === 'login');
+  if ('close' in data) dialog.close();
+  if ('retry' in data) return render();
+  if ('logout' in data) {
+    await api('logout', 'POST', {});
+    await navigate('/');
+    toast('로그아웃했어요.');
+  }
+  if (data.save) {
+    if (!user)
+      return login(async () => {
+        await api(`posts/${data.save}/save`, 'PUT');
+        await render();
+        toast('저장함에 담았어요.');
+      });
+    return save(button);
+  }
+  if (data.share) return share(data.share);
+  if (data.delete)
+    modal(
+      '글을 삭제할까요?',
+      `<p>게시글과 댓글이 모두 보이지 않게 돼요. 화면에서 되돌릴 수 없어요.</p>
+    <div class="buttons"><button data-close class="btn outline">취소</button>
+    <button class="btn danger" data-confirm="${data.delete}">삭제하기</button></div><p class="error" role="alert"></p>`,
+    );
+  if (data.confirm) {
+    await api('posts/' + data.confirm, 'DELETE');
+    await navigate('/mine', true);
+    toast('글을 삭제했어요.');
+  }
+  if (data.reply) {
+    if (!user)
+      return login(async () => {
+        await render('comment-' + data.reply);
+        $(`[data-reply="${data.reply}"]`)?.click();
+      });
+    if (button.nextElementSibling?.matches('form')) return button.nextElementSibling.remove();
+    const id = route().pathname.split('/')[2];
+    button.insertAdjacentHTML('afterend', commentForm(id, data.reply));
+    button.nextElementSibling.elements.body.focus();
+  }
+  if ('cancel' in data) button.form.remove();
+}
+
+document.addEventListener('click', async (event) => {
+  if (!event.target.closest('.profile')) closeProfile();
+  const a = event.target.closest('a');
+  if (a) {
+    if (localTrial && a.classList.contains('skip')) {
+      event.preventDefault();
+      main.focus();
+      return;
+    }
+    if (
+      a.target ||
+      a.getAttribute('href').startsWith('#') ||
+      a.origin !== location.origin ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    )
+      return;
+    event.preventDefault();
+    if (a.hash === '#comments' && a.pathname === route().pathname && $('#comments')) {
+      $('#comments').scrollIntoView();
+      $('#comments textarea')?.focus({ preventScroll: true });
+      return;
+    }
+    const open = () => navigate(a.href);
+    if (!user && ['/write', '/mine', '/saved'].includes(a.pathname)) login(open);
+    else open();
+    return;
+  }
+  const button = event.target.closest('button');
+  if (!button || !Object.keys(button.dataset).length) return;
+  button.disabled = true;
+  try {
+    await handle(button);
+  } catch (e) {
+    if (dialog.open && $('dialog .error')) $('dialog .error').textContent = e.message;
+    else toast(e.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function submit(form, values) {
+  if (form.id === 'auth') {
+    const callback = afterLogin;
+    const data = await api(form.dataset.action, 'POST', values);
+    user = data.user;
+    if (!form.isConnected || !dialog.open) return render();
+    dialog.close();
+    header();
+    await callback();
+    return;
+  }
+  if (form.id === 'editor') {
+    const id = form.dataset.id;
+    values.tags = values.tags.split(/[,\s#]+/u).filter(Boolean);
+    const { post } = await api(id ? 'posts/' + id : 'posts', id ? 'PATCH' : 'POST', values);
+    await navigate('/posts/' + post.id, true);
+    toast(id ? '수정했어요.' : '게시글을 등록했어요.');
+  } else if (form.classList.contains('comment-form')) {
+    if (form.dataset.parent) values.parentId = Number(form.dataset.parent);
+    const { comment } = await api(`posts/${form.dataset.id}/comments`, 'POST', values);
+    if (!form.isConnected) return;
+    const drafts = [...document.querySelectorAll('.comment-form')].filter(
+      (f) => f !== form && f.elements.body.value,
+    );
+    await render('comment-' + comment.id);
+    for (const draft of drafts) {
+      const parent = draft.dataset.parent;
+      if (parent) $(`[data-reply="${parent}"]`)?.click();
+      const other = $(`form[data-parent="${parent}"]`);
+      if (other) other.elements.body.value = draft.elements.body.value;
+    }
+  }
+}
+document.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const values = Object.fromEntries(new FormData(form));
+  if (form.id === 'search') {
+    const q = values.q.trim();
+    return navigate(isList() ? listHref({ q }) : '/?q=' + encodeURIComponent(q));
+  }
+  const button = form.querySelector('[type=submit]');
+  if (button.disabled) return;
+  const error = form.querySelector('.error');
+  error.textContent = '';
+  button.disabled = true;
+  try {
+    await submit(form, values);
+  } catch (e) {
+    if (!form.isConnected) return toast(e.message);
+    error.textContent = e.message;
+    if (form.id !== 'auth' && e.status === 401) login(() => toast('다시 등록해 주세요.'));
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.addEventListener('change', ({ target }) => {
+  if (target.matches('.sort select')) navigate(listHref({ sort: target.value }));
+  if (target.name === 'type') updateEditor(target.form);
+});
+document.addEventListener('keydown', (e) => {
+  if (dialog.open) return;
+  if (e.key === 'Escape') {
+    closeProfile();
+    if (!$('#search input')?.value) $('#search')?.classList.remove('show');
+  }
+  if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.target.matches('input,textarea') && $('#search')) {
+    e.preventDefault();
+    searchFocus();
+  }
+});
+window.addEventListener('popstate', () => render());
+render();
