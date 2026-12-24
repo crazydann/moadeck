@@ -1,0 +1,11 @@
+{
+  "name": "moadeck-community",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node start.js",
+    "dev": "node --watch start.js",
+    "test": "node --test"
+  }
+}
