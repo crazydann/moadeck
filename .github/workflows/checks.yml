@@ -22,13 +22,19 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - run: npm ci --no-audit --no-fund
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install playwright==1.55.0
+          python -m playwright install chromium
       - name: Firestore access rules
         run: |
           set -o pipefail
-          npx --yes firebase-tools@16.0.1 emulators:exec --only firestore --project demo-moadeck 'npm test' 2>&1 | tee "$RUNNER_TEMP/rules.log" || {
-            grep -Ei 'error|failed|not ok|denied|✖|unsupported|exception|expected|test at|invalid' "$RUNNER_TEMP/rules.log" | tail -15 | cut -c1-480 | sed 's/^/::error::/'
+          npx --yes firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-moadeck 'npm test && python ../checks/firestore_ui.py' 2>&1 | tee "$RUNNER_TEMP/rules.log" || {
+            grep -Ei 'error|failed|not ok|denied|✖|unsupported|exception|expected|test at|invalid|timeout|waiting|cannot|locator|playwright|assertion|received' "$RUNNER_TEMP/rules.log" | tail -15 | cut -c1-480 | sed 's/^/::error::/'
             exit 1
           }
   pages:

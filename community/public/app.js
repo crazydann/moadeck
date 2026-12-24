@@ -1,4 +1,4 @@
-import { route, localTrial, localRequest, hrefFor } from './mode.js';
+import { route, pages, googleLogin, emulator, localTrial, clientRequest, hrefFor } from './mode.js';
 import { avatar, cta, esc, icon, message } from './common.js';
 import { feed, guide, listHref, listOptions, saveButton } from './feed.js';
 import { commentForm, detail, editor, updateEditor } from './post.js';
@@ -13,7 +13,7 @@ let user,
   afterLogin;
 
 async function api(path, method = 'GET', data) {
-  if (localTrial) return localRequest(path, method, data);
+  if (clientRequest) return clientRequest(path, method, data);
   let response, result;
   try {
     response = await fetch('/api/' + path, {
@@ -62,7 +62,7 @@ function header() {
   }
   const q = isList() ? listOptions().q : '';
   $('#header').innerHTML = `<div class="wrap top">
-    <a href="/" class="logo" aria-label="모아덱 홈"><img src="${localTrial ? './' : '/'}logo.svg" alt="">MoaDeck</a>
+    <a href="/" class="logo" aria-label="모아덱 홈"><img src="${pages ? './' : '/'}logo.svg" alt="">MoaDeck</a>
     <nav aria-label="주 메뉴">${links(false)}</nav>
     <form id="search" role="search" class="${q ? 'show' : ''}">
       <button aria-label="검색">${icon('search', 19)}</button>
@@ -94,6 +94,28 @@ function modal(title, html) {
 }
 function login(callback = () => render(), signup = false) {
   afterLogin = callback;
+  if (googleLogin) {
+    const fields = signup
+      ? '<label>공개 닉네임<input name="name" required minlength="2" maxlength="16" placeholder="한글, 영문, 숫자, 밑줄 2~16자"></label>'
+      : emulator
+        ? '<label>에뮬레이터 테스트 이메일<input type="email" name="email" required></label>'
+        : '';
+    modal(
+      signup ? '닉네임 정하기' : '모아덱 로그인',
+      `<form id="auth" data-action="${signup ? 'signup' : 'login'}">
+      ${fields}
+      <p class="muted">${
+        signup
+          ? '닉네임은 글과 댓글에 표시돼요. 실명이나 연락처는 피해주세요.'
+          : 'Google 계정으로 로그인해요. 모아덱에서는 직접 정한 닉네임으로 활동할 수 있어요.'
+      }</p>
+      <p role="alert" class="error"></p>
+      <button class="btn primary" type="submit">${signup ? '가입 완료' : 'Google로 계속하기'}</button></form>
+      ${signup ? '<p class="switch"><button data-logout>Google 계정 연결 취소</button></p>' : ''}`,
+    );
+    $('#auth input, #auth button').focus();
+    return;
+  }
   const title = signup ? '회원가입' : '로그인';
   modal(
     '모아덱 ' + title,
@@ -129,7 +151,7 @@ async function render(anchor = route().hash.slice(1)) {
   const path = route().pathname;
   const options = listOptions();
   const back = history.state?.from || '/';
-  const postId = path.match(/^\/posts\/(\d+)/)?.[1];
+  const postId = path.match(/^\/posts\/([a-zA-Z0-9]+)(?:\/edit)?$/)?.[1];
   const edit = path.endsWith('/edit');
   const writing = edit || path === '/write';
   main.inert = true;
@@ -173,7 +195,7 @@ async function render(anchor = route().hash.slice(1)) {
       '<a class="btn outline" href="/">홈으로</a> <button class="btn primary" data-retry>다시 시도</button>',
     );
   }
-  if (localTrial) {
+  if (pages) {
     for (const link of document.querySelectorAll('a[href^="/"]')) {
       link.setAttribute('href', hrefFor(link.getAttribute('href')));
     }
@@ -200,7 +222,7 @@ function closeProfile() {
 }
 
 async function share(id) {
-  const url = new URL('/posts/' + id, location.origin).href;
+  const url = new URL(hrefFor('/posts/' + id), location.href).href;
   if (navigator.share) {
     try {
       return await navigator.share({ url });
@@ -289,9 +311,26 @@ document.addEventListener('click', async (event) => {
   if (!event.target.closest('.profile')) closeProfile();
   const a = event.target.closest('a');
   if (a) {
-    if (localTrial && a.classList.contains('skip')) {
+    if (pages && a.classList.contains('skip')) {
       event.preventDefault();
       main.focus();
+      return;
+    }
+    if (
+      pages &&
+      a.hash.startsWith('#/') &&
+      !a.target &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.button === 0
+    ) {
+      event.preventDefault();
+      const path = a.hash.slice(1);
+      const open = () => navigate(path);
+      if (!user && /^\/(write|mine|saved)(?:[?#]|$)/.test(path)) login(open);
+      else open();
       return;
     }
     if (
@@ -333,8 +372,9 @@ async function submit(form, values) {
   if (form.id === 'auth') {
     const callback = afterLogin;
     const data = await api(form.dataset.action, 'POST', values);
-    user = data.user;
     if (!form.isConnected || !dialog.open) return render();
+    if (data.needsProfile) return login(callback, true);
+    user = data.user;
     dialog.close();
     header();
     await callback();
@@ -347,7 +387,8 @@ async function submit(form, values) {
     await navigate('/posts/' + post.id, true);
     toast(id ? '수정했어요.' : '게시글을 등록했어요.');
   } else if (form.classList.contains('comment-form')) {
-    if (form.dataset.parent) values.parentId = Number(form.dataset.parent);
+    if (form.dataset.parent)
+      values.parentId = googleLogin ? form.dataset.parent : Number(form.dataset.parent);
     const { comment } = await api(`posts/${form.dataset.id}/comments`, 'POST', values);
     if (!form.isConnected) return;
     const drafts = [...document.querySelectorAll('.comment-form')].filter(

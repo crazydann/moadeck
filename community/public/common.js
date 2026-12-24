@@ -90,7 +90,7 @@ export function time(value) {
   return `<time datetime="${esc(value)}" title="${date.toLocaleString('ko-KR')}">${ago}</time>`;
 }
 export function avatar(user) {
-  return `<span class="avatar tone${user.id % 4}" aria-hidden="true">${esc(user.name[0])}</span>`;
+  return `<span class="avatar tone${(typeof user.id === 'number' ? user.id : user.id.charCodeAt(0)) % 4}" aria-hidden="true">${esc(user.name[0])}</span>`;
 }
 export function badge(key) {
   return `<span class="badge ${key}">${icon(key, 15)}${types[key].name}</span>`;

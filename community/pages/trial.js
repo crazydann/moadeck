@@ -1,11 +1,9 @@
 import { postFields, commentFields, feedFilters, check } from './validation.js';
 
 export const localTrial = true;
-export function route() {
-  const path = location.hash.slice(1);
-  return new URL(/^\/(?![/\\])/.test(path) ? path : '/', location.origin);
-}
-export const hrefFor = (path) => '#' + path;
+export const googleLogin = false;
+export const emulator = false;
+export { pages, route, hrefFor } from './routes.js';
 
 // This identity represents the visitor, without creating a public user or asking for credentials.
 const user = { id: 1, name: '나' };
@@ -77,7 +75,7 @@ function change(state, pathname, method, input) {
   return { post };
 }
 
-export function localRequest(path, method, input) {
+export function clientRequest(path, method, input) {
   if (path === 'me') return { user };
   const url = new URL('/' + path, location.origin);
   const state = read();

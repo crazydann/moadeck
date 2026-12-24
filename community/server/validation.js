@@ -24,12 +24,17 @@ function text(value, label, min, max) {
   return normalized;
 }
 
-export function credentials(input) {
-  const name = text(input.name, '닉네임', 2, 16);
+export function nickname(value) {
+  const name = text(value, '닉네임', 2, 16);
   check(
     /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9_]+$/u.test(name),
     '닉네임에는 한글, 영문, 숫자, 밑줄만 쓸 수 있어요.',
   );
+  return name;
+}
+
+export function credentials(input) {
+  const name = nickname(input.name);
   const { password } = input;
   check(
     typeof password === 'string' &&
