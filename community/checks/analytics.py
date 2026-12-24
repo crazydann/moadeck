@@ -5,13 +5,14 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import time
 from collections import Counter
 from urllib.parse import unquote, urlsplit
 from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
-from pages_setup import DOMAIN, PROJECT, check_trial, static_site
+from pages_setup import DOMAIN, PROJECT, ROOT, check_trial, static_site
 
 POST_ID = 'CanaryPost0000000001'
 NEW_ID = 'CanaryPost0000000002'
@@ -56,7 +57,11 @@ export async function clientRequest(path, method, input) {
   }
   const post = posts.find(item => path.split('/')[1] === item.id);
   const comments = threads[post.id];
-  if (path === 'posts/' + post.id) return {post, comments};
+  if (path === 'posts/' + post.id) {
+    if (method === 'PATCH') Object.assign(post, input);
+    if (method === 'DELETE') posts.splice(posts.indexOf(post), 1);
+    return {post, comments};
+  }
   if (path.endsWith('/save')) {
     post.saved = method === 'PUT';
     return {saved: post.saved};
@@ -74,7 +79,7 @@ export async function clientRequest(path, method, input) {
 EXPECTED = {
     'community_opened', 'feed_viewed', 'signup_completed', 'search_completed',
     'post_viewed', 'service_clicked', 'post_saved', 'post_unsaved', 'comment_published',
-    'login_completed', 'editor_opened', 'post_published',
+    'login_completed', 'editor_opened', 'post_published', 'post_edited', 'post_deleted', 'post_shared',
 }
 PROPERTIES = {
     'app', 'schema_version', 'signed_in', 'scope', 'sort', 'post_type', 'has_search', 'has_results',
@@ -129,7 +134,9 @@ def check_payloads(payloads, device_id):
                 if not isinstance(props.get(key), bool):
                     raise AssertionError(f'댓글의 {key} 값이 올바르지 않아요.')
             comments[post, props['thread_key'], props['is_reply'], props['is_author'], props['parent_is_author']] += 1
-    if views != {original: 1, published: 3}:
+    if any(names[name] != 1 for name in ('post_edited', 'post_deleted', 'post_shared')):
+        raise AssertionError('글 수정, 삭제, 공유 이벤트가 중복됐어요.')
+    if views != {original: 1, published: 4}:
         raise AssertionError('새 글 열기와 댓글로 인한 화면 갱신의 조회수 구분을 확인하세요.')
     # 새 글에 쓴 다른 회원의 피드백과 제작자 답글은 같은 글과 대화에 속한다.
     thread = event_key('thread', 'CanaryNote0000000003')
@@ -195,18 +202,61 @@ def interact(page):
     page.locator('[data-reply]').click()
     comment(page.locator('.comment form.comment-form'), '예시작성자답글')
     expect(page.locator('.comment .comment .byline b')).to_have_text('제작자')
+    page.locator('[data-share]').click()
+    expect(page.locator('#toast')).to_contain_text('복사')
+    page.locator('.detail-head').get_by_text('수정').click()
+    editor.locator('[name=title]').fill('예시수정글')
+    editor.locator('[type=submit]').click()
+    expect(page.locator('.detail h1')).to_have_text('예시수정글')
+    page.locator('[data-delete]').click()
+    page.locator('[data-confirm]').click()
+    expect(page.locator('#toast')).to_contain_text('삭제')
 
 
 def wait_for_events(page, payloads, sessions=1):
     deadline = time.monotonic() + 8
     while True:
-        names = [e['event_type'] for batch in payloads for e in batch['events']]
+        events = [e for batch in payloads for e in batch['events']]
+        names = Counter(e['event_type'] for e in events)
         missing = EXPECTED.difference(names)
-        if not missing and names.count('comment_published') >= 4 and names.count('community_opened') >= sessions:
+        # 글 삭제 후 내 글로 이동할 때와 다른 탭을 열 때 마지막 목록 이벤트까지 기다린다.
+        mine = any(e['event_type'] == 'feed_viewed' and e['event_properties']['scope'] == 'mine'
+                   for e in events)
+        if (mine and not missing and names['comment_published'] >= 4
+                and names['community_opened'] >= sessions and names['feed_viewed'] >= 4 + sessions):
             return
         if time.monotonic() > deadline:
-            raise AssertionError(f'이벤트 전송 시간 초과 · {sorted(missing)}, 댓글 {names.count("comment_published")}건')
+            raise AssertionError(f'이벤트 전송 시간 초과 · {sorted(missing)}, 댓글 {names["comment_published"]}건')
         page.wait_for_timeout(100)
+
+
+def check_report(browser, payloads):
+    # SDK에서 받은 예시 이벤트를 내보내기 형식으로 바꿔 집계까지 확인한다.
+    report = subprocess.check_output(['node', 'community/analytics/report.mjs'], cwd=ROOT, text=True)
+    events = [event for batch in payloads for event in batch['events']]
+    lines = [json.dumps({**e, 'event_time': '2026-06-01 00:00:%02d' % i}).encode()
+             for i, e in enumerate(events)]
+    page = browser.new_page(viewport={'width': 390, 'height': 850})
+    requests = []
+    page.on('request', lambda _: requests.append('request'))
+    page.set_content(report)
+    files = page.locator('#files')
+    files.set_input_files([
+        {'name': 'example.json', 'mimeType': 'application/json', 'buffer': b'\n'.join(lines[::2])},
+        {'name': 'example.json.gz', 'mimeType': 'application/gzip', 'buffer': gzip.compress(b'\n'.join(lines[1::2]))},
+    ])
+    page.locator('#cutoff').fill('2026-06-09T00:00')
+    page.locator('button').click()
+    expect(page.locator('#answered')).to_have_text('1개')
+    expect(page.locator('#replies')).to_have_text('100.0%')
+    expect(page.locator('#feedback')).to_have_text('100.0%')
+    page.locator('#cutoff').fill('2026-06-02T00:00')
+    page.locator('button').click()
+    expect(page.locator('#status')).to_contain_text('관찰 중 1개')
+    expect(page.locator('#answered')).to_have_text('—')
+    if requests or page.evaluate('document.documentElement.scrollWidth > innerWidth'):
+        raise AssertionError('집계 화면의 네트워크 요청과 모바일 폭을 확인하세요.')
+    page.close()
 
 
 def exercise(browser, base):
@@ -313,6 +363,7 @@ def exercise(browser, base):
         expect(page.locator('.detail h1')).to_have_text('예시제목')
         if len(activity) != before:
             raise AssertionError('동의 철회 후 분석을 시작하거나 이벤트를 전송했어요.')
+        check_report(browser, payloads)
     finally:
         context.close()
         if errors:
@@ -327,7 +378,7 @@ def main():
             exercise(browser, base)
         finally:
             browser.close()
-    print('분석 검사 통과 · 동의, 가입, 검색, 조회, 서비스 이동, 저장, 글 등록, 계정 전환, 제작자 답글, 정보 최소화, 탭 간 철회, 체험판')
+    print('분석 검사 통과 · 동의, 가입, 검색, 조회, 서비스 이동, 저장, 글 등록, 계정 전환, 제작자 답글, 정보 최소화, 탭 간 철회, 체험판, 공유, 수정, 삭제, 지표 집계')
 
 
 if __name__ == '__main__':

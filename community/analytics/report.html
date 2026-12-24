@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>커뮤니티 활성화 지표 · 모아덱</title>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0;background:#f5f8f6;color:#172c23;font:15px/1.6 system-ui,"Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;letter-spacing:-.02em;word-break:keep-all}
+    .wrap {width:min(1100px,92%);margin:auto}
+    header {background:white;border-bottom:1px solid #dce7df}
+    header div {display:flex;align-items:center;gap:10px;height:70px}
+    svg {width:30px} b {font:bold 24px Arial;letter-spacing:-1px;color:#164831}
+    header span {margin-left:auto;font-size:13px;color:#35704e}
+    h1,h2,h3,p {margin:0} h1 {font-size:clamp(24px,4vw,33px);letter-spacing:-.055em}
+    h2 {font-size:19px} h3 {font-size:15px} p,small {color:#556b60} small {font-size:13px}
+    section,form,.tile {background:white;border:1px solid #dce7df;border-radius:16px;padding:22px}
+    main {padding-block:32px 60px}
+    form {display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:22px 0;padding:17px 20px}
+    form div {flex:1;min-width:220px}
+    input,button {font:inherit;color:inherit;max-width:100%}
+    button, input::file-selector-button {font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:9px;padding:10px 15px;background:#09784f;color:white}
+    input::file-selector-button {background:#e1f3e9;color:#0d6442;margin-right:10px}
+    label {display:block;font-weight:600;margin-bottom:5px;font-size:14px}
+    input[type=datetime-local] {padding:8px 10px;border:1px solid #cadad0;border-radius:8px;min-height:44px}
+    button {align-self:flex-end;min-height:44px} button:disabled {opacity:.55}
+    #status {font-size:14px;color:#476453;margin-bottom:12px}
+    .tiles {display:grid;gap:14px;grid-template-columns:repeat(4,1fr)}
+    .tile:first-child {background:#105941;color:white;border-color:#105941}
+    .tile:first-child small {color:#d3f3e1}
+    .tile:first-child strong {color:#ffda62}
+    strong {font-size:32px;display:block;margin-block:8px;font-variant-numeric:tabular-nums}
+    section {margin-top:18px} .scroll {overflow:auto} table {width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums;margin-top:12px}
+    th,td {text-align:right;border-top:1px solid #e7ede9;padding:12px 10px}
+    th {color:#556b60;background:#f5f8f6;font-size:13px}
+    th:first-child,td:first-child {text-align:left}
+    td:nth-child(4) {font-weight:bold;color:#09784f}
+    progress {accent-color:#0a8454;width:65px;height:10px;margin-right:8px}
+    #empty {text-align:center;padding:28px 0 12px}
+    details {margin:20px 4px} summary {cursor:pointer;font-weight:700;color:#146248}
+    details p {font-size:14px;margin-top:10px}
+    @media(max-width:880px){.tiles{grid-template-columns:1fr 1fr} form div {flex-basis:100%}}
+    @media(max-width:600px){.tile,section,form{padding:15px} .tiles{gap:8px} h3{font-size:14px} strong{font-size:25px} header span{font-size:12px} form button{width:100%} main{padding-top:20px}}
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><!-- logo --><b>MoaDeck</b><span>내 기기에서만 집계</span></div></header>
+  <main class="wrap">
+    <h1>커뮤니티 활성화 지표</h1>
+    <p>‘만들었어요’와 ‘써주세요’에 올라온 글 중 7일 안에 사용자와 제작자가 대화한 글을 셉니다.</p>
+    <form>
+      <div>
+        <label for="files">Amplitude에서 내보낸 파일 · 여러 개 선택 가능</label>
+        <input type="file" id="files" accept=".json,.jsonl,.ndjson,.gz" multiple required>
+      </div>
+      <div>
+        <label for="cutoff">데이터가 확보된 마지막 시각 · 한국 시간</label>
+        <input id="cutoff" type="datetime-local" required>
+      </div>
+      <button>지표 계산하기</button>
+    </form>
+    <p id="status" role="status">ZIP을 풀고 한 줄에 이벤트 하나가 담긴 JSON 또는 GZ 파일을 선택하세요. 파일은 외부로 전송되지 않습니다.</p>
+    <div class="tiles">
+      <div class="tile"><h3>대화가 오간 글</h3><strong id="answered">—</strong><small>같은 댓글에 제작자가 답한 글</small></div>
+      <div class="tile"><h3>피드백 도달률</h3><strong id="feedback">—</strong><small>집계 대상 중 타인 댓글을 받은 비율</small></div>
+      <div class="tile"><h3>제작자 답변율</h3><strong id="replies">—</strong><small>피드백을 받은 글 중 답한 비율</small></div>
+      <div class="tile"><h3>첫 피드백까지</h3><strong id="delay">—</strong><small>첫 타인 댓글까지 걸린 시간의 중앙값</small></div>
+    </div>
+    <section>
+      <h2>글을 올린 주별 결과</h2>
+      <small>월요일 시작 · 발행 후 168시간이 지나야 집계에 포함됩니다. 관찰 중인 글이 있는 주는 잠정치입니다.</small>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>발행 주</th><th>집계 대상</th><th>피드백 받은 글</th><th>대화가 오간 글</th><th>피드백 도달률</th><th>제작자 답변율</th><th>첫 피드백</th><th>관찰 중</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="empty">아직 집계한 글이 없습니다.</p>
+    </section>
+    <details open><summary>지표를 읽는 방법</summary>
+      <p>글이 발행된 시점부터 7일 뒤까지 빠짐없이 선택하세요. 한 글에 댓글과 답글이 여러 개여도 대화가 오간 글은 한 번만 셉니다. 작성자 자신의 첫 댓글은 제외합니다. 분모나 측정값이 없으면 ‘—’로 표시합니다.</p>
+      <p>도달률이 낮으면 댓글이 없는 글을 더 잘 보이게 해 보세요. 답변율이 낮으면 제작자가 새 댓글을 쉽게 확인하는지 살펴보세요. 분석에 동의한 브라우저만 포함하므로 전체 커뮤니티 수치와 차이가 날 수 있습니다.</p>
+    </details>
+  </main>
+  <script type="module">
+    // include cohorts.mjs
+    const find = (s) => document.querySelector(s);
+    const percent = (n) => n == null ? '—' : (n * 100).toFixed(1) + '%';
+    const duration = (n) => n == null ? '—' : n < 1 ? Math.round(n * 60) + '분' : n.toFixed(1) + '시간';
+    const files = find('#files');
+    const cutoff = find('#cutoff');
+    const status = find('#status');
+    cutoff.value = new Date(Date.now() + 9 * hour).toISOString().slice(0,16);
+
+    async function* events() {
+      for (const file of files.files) {
+        let stream = file.stream();
+        if (/\.gz$/i.test(file.name)) stream = stream.pipeThrough(new DecompressionStream('gzip'));
+        const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+        let rest = '';
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          const lines = (rest + value).split('\n');
+          rest = lines.pop();
+          for (const line of lines) if (line.trim()) yield JSON.parse(line);
+        }
+        if (rest.trim()) yield JSON.parse(rest);
+      }
+    }
+
+    function show({totals, cohorts}) {
+      find('#answered').textContent = totals.eligible ? totals.with_maker_reply + '개' : '—';
+      find('#feedback').textContent = percent(totals.feedback_coverage);
+      find('#replies').textContent = percent(totals.maker_reply_coverage);
+      find('#delay').textContent = duration(totals.median_first_feedback_hours);
+      find('#empty').hidden = cohorts.length > 0;
+      const body = find('tbody');
+      body.replaceChildren();
+      for (const c of cohorts.reverse()) {
+        const row = body.insertRow();
+        for (const value of [c.week_kst, c.eligible, c.with_feedback, c.with_maker_reply]) {
+          row.insertCell().textContent = value;
+        }
+        for (const rate of [c.feedback_coverage, c.maker_reply_coverage]) {
+          const cell = row.insertCell();
+          if (rate != null) {
+            const bar = document.createElement('progress');
+            bar.value = rate;
+            bar.setAttribute('aria-hidden', 'true');
+            cell.append(bar);
+          }
+          cell.append(percent(rate));
+        }
+        row.insertCell().textContent = duration(c.median_first_feedback_hours);
+        row.insertCell().textContent = c.pending;
+      }
+    }
+    function reset() {
+      show({totals:{}, cohorts:[]});
+      status.textContent = '파일과 기준 시각을 확인한 다음 지표를 계산하세요.';
+    }
+    files.onchange = cutoff.oninput = reset;
+    find('form').onsubmit = async (event) => {
+      event.preventDefault();
+      reset();
+      find('button').disabled = files.disabled = cutoff.disabled = true;
+      status.textContent = '이 기기에서 집계하고 있습니다…';
+      try {
+        const result = await calculateMetrics(events(), cutoff.value + '+09:00');
+        show(result);
+        const t = result.totals;
+        status.textContent = t.published
+          ? '발행 ' + t.published + '개 · 집계 대상 ' + t.eligible + '개 · 관찰 중 ' + t.pending + '개'
+          : '해당 기간에 모아덱의 서비스 소개나 테스트 요청 발행 기록이 없습니다. 파일과 시각을 확인하세요.';
+      } catch {
+        status.textContent = '집계할 수 없습니다. ZIP 압축을 풀었는지, 줄마다 JSON 이벤트가 하나씩 있는지 확인하세요.';
+      } finally {
+        find('button').disabled = files.disabled = cutoff.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

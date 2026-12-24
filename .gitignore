@@ -9,3 +9,10 @@ firestore-debug*.log
 ui-debug*.log
 firebase-config*.json
 *service-account*.json
+
+# Keep private analytics exports outside version control.
+*.ndjson
+*.jsonl
+*.json.gz
+*941678*.zip
+MoaDeck-Metrics.html

@@ -104,7 +104,11 @@ with sync_playwright() as runner:
                     expect(page.locator('[data-analytics-decline]')).to_be_visible()
                     if page.evaluate('document.documentElement.scrollWidth > innerWidth'):
                         raise AssertionError('동의 화면 가로 스크롤')
-                    print(f'::notice title=Analytics::{width}px consent=visible')
+                    # Check the published file without executing it or consenting on a live browser.
+                    sdk = page.request.get(BASE + 'amplitude-sdk.js')
+                    if not sdk.ok or b'https://api2.amplitude.com/2/httpapi' not in sdk.body():
+                        raise AssertionError('공개 SDK 번들을 확인하지 못했어요.')
+                    print(f'::notice title=Analytics::{width}px consent=visible sdk=available')
                 stage = f"{width}px comments"
                 sort = page.get_by_role('combobox', name='정렬')
                 expect(sort).to_have_value('latest')

@@ -52,6 +52,8 @@ npx firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes --proj
 
 저장소 루트에서 다음 명령을 실행합니다. Node.js 24가 필요합니다.
 
+[이용 분석](../analytics/README.md)을 켜려면 빌드 전에 `AMPLITUDE_API_KEY` 환경 변수에 웹 수집용 API 키를 설정하세요. 키는 배포 파일에 표시됩니다. 비밀 키는 사용하지 마세요. 생략하면 분석이 꺼집니다.
+
 ```sh
 npm ci --prefix community/firebase
 node community/pages/build.js ../moadeck-web ../firebase-config.json
