@@ -1,0 +1,73 @@
+# 모아덱 Firebase 연결
+
+현재 GitHub Pages는 `gh-pages` 브랜치 루트를 배포합니다. [사이트](https://crazydann.github.io/moadeck/)에 ‘체험판’이 표시되면 브라우저 단독 저장 모드입니다. 운영용 웹 앱 설정을 적용하기 전까지 Firebase 요청을 보내지 않습니다.
+
+## 1. 모아덱 전용 프로젝트 만들기
+
+1. [Firebase 콘솔](https://console.firebase.google.com/)에서 프로젝트를 새로 만듭니다. 무료 Spark 요금제를 유지하고 결제 계정 연결과 Analytics는 건너뜁니다.
+2. 프로젝트 설정에서 웹 앱을 등록합니다. GitHub Pages를 사용하므로 Firebase Hosting은 필요 없습니다.
+3. Authentication → 로그인 방법에서 Google을 활성화합니다. 지원 이메일을 선택하고 설정 → 승인된 도메인에 `crazydann.github.io` 를 추가합니다. 주소 뒤에 `/moadeck/`은 붙이지 않습니다.
+4. Firestore Database에서 Standard, 기본 데이터베이스 `(default)`, 프로덕션 모드를 선택합니다. 한국 중심이라면 서울(`asia-northeast3`)이 적합합니다. 위치는 나중에 바꾸기 어렵습니다.
+
+다른 서비스의 Firebase 프로젝트나 규칙을 재사용하지 마세요. 이 저장소의 규칙은 모아덱 외 경로를 차단합니다.
+
+## 2. 규칙과 색인 설정
+
+**콘솔에서 설정하기**
+
+- Firestore Database → 규칙에서 [firestore.rules](firestore.rules)의 전체 내용을 새 프로젝트에 게시합니다. 누구나 쓰기를 허용하는 테스트 모드는 사용하지 마세요.
+- 색인 → 복합 색인에서 컬렉션 ID를 `posts`, 쿼리 범위를 컬렉션으로 설정하고 아래 두 색인을 만듭니다. 두 색인이 모두 사용 설정될 때까지 기다립니다.
+
+| 색인 | 필드 순서와 방향 |
+|---|---|
+| 최신순 | deleted 오름차순 → createdAt 내림차순 |
+| 최근 댓글순 | deleted 오름차순 → lastCommentAt 내림차순 → createdAt 내림차순 |
+
+**CLI로 설정하기**
+
+위의 규칙과 색인 설정을 CLI로 대신할 수도 있습니다. 모아덱 전용 프로젝트 ID인지 확인하세요. 아래 명령은 해당 프로젝트의 규칙을 교체합니다.
+
+```sh
+cd community/firebase
+npx firebase-tools@16.0.1 login
+npx firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes --project 모아덱_전용_프로젝트_ID
+```
+
+## 3. 웹 앱 연결
+
+프로젝트 설정 → 일반 → 내 앱 → 웹 앱의 SDK 설정에서 공개 항목 네 개만 복사해 저장소 밖의 `firebase-config.json` 파일에 저장합니다. 이 파일은 웹 앱을 식별하는 용도입니다. 서비스 계정 JSON, 비공개 키, 액세스 토큰은 사용하지 않습니다.
+
+```json
+{
+  "projectId": "프로젝트 ID",
+  "apiKey": "웹 API 키",
+  "authDomain": "프로젝트ID.firebaseapp.com",
+  "appId": "웹 앱 ID"
+}
+```
+
+저장소 루트에서 다음 명령을 실행합니다. Node.js 24가 필요합니다.
+
+```sh
+npm ci --prefix community/firebase
+node community/pages/build.js ../moadeck-web ../firebase-config.json
+```
+
+결과물인 `../moadeck-web`의 내용만 `gh-pages` 브랜치 루트에 배포합니다. 운영 배포 직후에는 별도 브라우저 두 개에서 Google 계정별 닉네임 설정, 공개 글과 댓글 조회, 본인만 수정 가능한지 확인합니다. 기존 체험판의 글은 운영 DB에 자동으로 복사되지 않습니다.
+
+## 4. 로컬 자동 검사
+
+Node.js 24, Java 25 이상, Python Playwright와 Chromium이 필요합니다. 저장소 루트에서 아래 명령을 실행합니다. 인증과 DB는 루프백 주소의 Firebase 에뮬레이터만 사용합니다. GitHub Actions에서도 실행합니다.
+
+```sh
+cd community/firebase
+npm ci
+npx firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-moadeck 'npm test && python ../checks/firestore_ui.py'
+```
+
+## 운영 범위
+
+- Google 로그인 후 정한 공개 닉네임, Firebase 사용자 식별자, 게시글과 댓글은 공개됩니다. Google 프로필의 이름이나 이메일을 공개 문서에 기록하지 않습니다. 로그인 상태는 현재 탭의 세션에서만 유지합니다. 저장함은 해당 사용자에게만 보입니다.
+- 비공개 정보와 인증 키를 글에 입력하지 마세요. 같은 GitHub Pages 호스트의 다른 프로젝트는 브라우저 저장소를 공유합니다. 같은 호스트에는 신뢰하는 코드만 배포하세요.
+- 삭제된 글은 DB에 보존하며 일반 사용자에게는 숨깁니다. 개인정보 처리방침, 탈퇴와 데이터 삭제 절차 및 신고 대응은 별도로 마련해야 합니다.
+- 초기 소규모 피드에 맞춘 구조입니다. 부분 문자열 검색 시 공개 글을 읽어 브라우저에서 필터링합니다. 데이터가 늘면 Firestore 읽기 사용량을 확인하고 검색 방식과 스팸 방지 정책을 검토하세요. 무료 한도가 소진되면 이용이 제한될 수 있습니다.

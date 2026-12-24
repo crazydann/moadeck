@@ -4,7 +4,11 @@
 
 직접 만든 서비스를 소개하고 사용자의 피드백을 받는 한국어 커뮤니티입니다. 현재 `community/`는 요청 본문을 기반으로 독립 구현한 개발 버전입니다. Starter ZIP과 상세 기획서는 확보되지 않아 원본 서비스의 코드와 데이터 이관은 남아 있습니다.
 
-## 시작하기
+[모아덱 GitHub Pages](https://crazydann.github.io/moadeck/) · [Google 로그인과 Firestore 연결 방법](community/firebase/README.md)
+
+GitHub Pages의 체험판은 이 브라우저에서만 데이터를 저장합니다. 운영용 Firebase 빌드에서는 Google 계정과 공개 닉네임을 사용합니다. 아래의 로컬 Node 서버는 별도 SQLite 파일과 닉네임 로그인으로 동작합니다.
+
+## 로컬 서버 시작하기
 
 Node.js 24를 사용합니다. 앱과 API 테스트에는 별도 패키지 설치나 비밀키가 필요 없습니다.
 

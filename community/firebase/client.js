@@ -1,6 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import {
-  getAuth,
+  initializeAuth,
+  browserSessionPersistence,
+  browserPopupRedirectResolver,
   connectAuthEmulator,
   GoogleAuthProvider,
   signInWithPopup,
@@ -40,7 +42,8 @@ export const localTrial = false;
 export const googleLogin = true;
 export const emulator = __EMULATOR__;
 const app = initializeApp(__WEB_CONFIG__, 'moadeck');
-const auth = getAuth(app);
+// Project sites use the same GitHub Pages origin. Keep sign-in scoped to this tab.
+const auth = initializeAuth(app, { persistence: browserSessionPersistence });
 const db = getFirestore(app);
 if (__EMULATOR__) {
   if (location.hostname !== '127.0.0.1') throw new Error('테스트는 로컬 환경에서만 실행할 수 있어요.');
@@ -78,7 +81,7 @@ async function authenticate(action, input) {
       const token = JSON.stringify({ sub: input.email, email: input.email, email_verified: true });
       await signInWithCredential(auth, GoogleAuthProvider.credential(token));
     } else {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
     }
     const user = await currentUser();
     return { user, needsProfile: !user };
