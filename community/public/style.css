@@ -303,3 +303,20 @@ dialog::backdrop { background:#0b271e66 }
 .trial-note { text-align:center; color:#355d48; background:#edf7ec; font-size:13px; padding:9px 18px }
 .trial-note strong { color:#076644; margin-right:6px }
 .trial-note a { margin-left:5px; color:#076644; font-weight:700; text-decoration:underline; text-underline-offset:3px }
+
+.analytics-choice { background:white; border-bottom:1px solid var(--line); font-size:13px; color:#475b50 }
+.analytics-choice > .wrap { display:flex; gap:16px; align-items:center; justify-content:space-between; padding-block:14px }
+.analytics-choice strong { font-size:15px; color:var(--ink) }
+.analytics-choice strong span { font-size:12px; margin-left:3px; color:var(--green) }
+.analytics-choice p { margin-block:3px; max-width:740px }
+.analytics-choice summary { cursor:pointer; color:var(--green); width:max-content }
+.analytics-buttons { display:flex; gap:8px }
+.analytics-buttons button { min-width:80px }
+.analytics-buttons button:hover { border-color:var(--green) }
+.analytics-settings:not([hidden]) { display:block; margin:-32px auto 32px; min-height:40px; color:var(--sub); font-size:13px; text-decoration:underline; text-underline-offset:3px }
+@media(max-width:760px) {
+  .analytics-choice > .wrap { align-items:stretch; flex-direction:column; gap:10px }
+  .analytics-buttons button { flex:1 }
+  .analytics-settings:not([hidden]) { margin:-75px auto 96px }
+  body:has(#editor) .analytics-settings:not([hidden]) { margin:-12px auto 32px }
+}

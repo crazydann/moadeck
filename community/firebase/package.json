@@ -2,10 +2,18 @@
   "name": "moadeck-firebase",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=24"},
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "test": "node --test test/*.mjs"
   },
-  "dependencies": {"firebase": "13.5.1"},
-  "devDependencies": {"@firebase/rules-unit-testing": "6.0.0", "esbuild":"0.28.2"}
+  "dependencies": {
+    "@amplitude/analytics-browser": "2.55.3",
+    "firebase": "13.5.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "esbuild": "0.28.2"
+  }
 }
