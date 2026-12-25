@@ -1,0 +1,29 @@
+name: MoaDeck daily aggregate
+on:
+  schedule:
+    - cron: '23 16 * * *'
+  workflow_dispatch:
+    inputs:
+      days_ago:
+        description: Completed KST day (1 to 6)
+        default: '1'
+        required: true
+permissions:
+  contents: read
+concurrency: moadeck-daily-counts
+jobs:
+  export:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node community/analytics/export.mjs
+        env:
+          DAYS_AGO: ${{ inputs.days_ago || '1' }}
+          AMPLITUDE_API_KEY: ${{ secrets.AMPLITUDE_API_KEY }}
