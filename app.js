@@ -8,6 +8,14 @@ try {
   localStorage.removeItem('moadeck:analytics:v1');
 } catch { /* Storage is optional. */ }
 
+let visit;
+const countsMode = document.querySelector('meta[name="aggregate-counts"]')?.content;
+if (countsMode && !localTrial) {
+  try {
+    const { startCounts } = await import(countsMode === 'daily' ? './metrics/pages.mjs' : '/metrics/start.mjs');
+    visit = startCounts();
+  } catch { /* Analytics must never prevent access. */ }
+}
 let displayedPath;
 
 // Count only rendered details. Reserve the browser window before the network round trip.
@@ -264,7 +272,7 @@ async function render(anchor = route().hash.slice(1)) {
     if (request !== version) return;
     user = me.user;
     header();
-    let content, openedPost;
+    let content, openedPost, results;
     const localIds = user ? null : bookmarks();
     if (!user && (edit || options.scope === 'mine')) {
       content = message(
@@ -296,16 +304,24 @@ async function render(anchor = route().hash.slice(1)) {
         for (const post of data.posts) post.saved = localIds.has(String(post.id));
       }
       content = feed(data, options, !user);
+      if (options.q) results = data.posts.length ? 'search_results' : 'search_empty';
     }
     if (request !== version) return;
     main.innerHTML = content;
     if ($('#editor')) updateEditor($('#editor'));
     if (!user) main.querySelectorAll('#editor, .comment-form').forEach(explainPublishing);
+    if (visit && (displayedPath !== screen || !openedPost)) {
+      const section = edit ? 'edit' : openedPost ? 'detail' : writing ? 'write'
+        : path === '/guide' ? 'guide' : options.scope === 'all' ? 'feed' : options.scope;
+      visit.screen(main.querySelector('[data-login]') ? 'error' : section);
+      if (results) visit.record(results);
+    }
     if (openedPost && displayedPath !== screen) recordView(openedPost);
     displayedPath = openedPost ? screen : undefined;
   } catch (err) {
     if (request !== version) return;
     header();
+    visit?.screen('error');
     displayedPath = undefined;
     main.innerHTML = message(
       err.status === 404 ? '게시글을 찾을 수 없어요' : '화면을 열지 못했어요',
@@ -344,15 +360,18 @@ async function share(id) {
   if (navigator.share) {
     try {
       await navigator.share({ url });
+      visit?.record('share_success');
       return;
     } catch (e) {
-      if (e.name === 'AbortError') return;
+      if (e.name === 'AbortError') return visit?.record('share_cancel');
     }
   }
   try {
     await navigator.clipboard.writeText(url);
+    visit?.record('share_success');
     toast('게시글 링크를 복사했어요.');
   } catch {
+    visit?.record('share_manual');
     modal('게시글 공유', `<label>링크를 복사해 주세요.<input readonly value="${esc(url)}"></label>`);
     $('dialog input').select();
   }
@@ -375,6 +394,7 @@ async function save(button) {
     }
     saved = !remove;
   }
+  visit?.record(saved ? 'save_success' : 'unsave_success');
   if (!button.isConnected) return;
   if (!saved && route().pathname === '/saved') await render();
   else button.outerHTML = saveButton(id, saved);
@@ -402,6 +422,7 @@ async function handle(button) {
   if ('retry' in data) return render();
   if ('logout' in data) {
     await api('logout', 'POST', {});
+    visit?.record('logout_success');
     if (button.closest('dialog')) dialog.close();
     else await navigate('/');
     toast('로그아웃했어요.');
@@ -417,6 +438,7 @@ async function handle(button) {
     );
   if (data.confirm) {
     await api('posts/' + data.confirm, 'DELETE');
+    visit?.record('delete_success');
     await navigate('/mine', true);
     toast('글을 삭제했어요.');
   }
@@ -480,10 +502,15 @@ document.addEventListener('click', async (event) => {
   }
   const button = event.target.closest('button');
   if (!button || !Object.keys(button.dataset).length) return;
+  const op = button.dataset.save ? (button.ariaPressed === 'true' ? 'unsave' : 'save')
+    : button.dataset.share ? 'share' : button.dataset.confirm ? 'delete'
+    : button.hasAttribute('data-logout') ? 'logout' : button.hasAttribute('data-resend') ? 'resend' : null;
   button.disabled = true;
   try {
+    if (op) visit?.record(op + '_attempt');
     await handle(button);
   } catch (e) {
+    if (op) visit?.record(op + '_failure');
     if (dialog.open && $('dialog .error')) $('dialog .error').textContent = e.message;
     else toast(e.message);
   } finally {
@@ -496,6 +523,11 @@ async function submit(form, values, action = form.dataset.action) {
     const callback = afterLogin;
     const data = await api(action, 'POST', values);
     if (!form.isConnected || !dialog.open) return render();
+    if (data.needsVerification) visit?.record('verification_pending');
+    else if (data.needsProfile) visit?.record('profile_required');
+    if (action === 'emailSignup' || action === 'reset' || action === 'resend' || data.user) {
+      visit?.record(action + '_success');
+    }
     if (data.resetRequested) return emailDialog('emailLogin', '등록된 주소라면 재설정 메일이 도착해요. 메일에서 비밀번호를 변경한 뒤 로그인해 주세요.');
     if (data.needsVerification) {
       const notice = data.sendFailed ? '메일 발송에 실패했어요. 다시 보내기를 눌러 주세요.'
@@ -510,6 +542,7 @@ async function submit(form, values, action = form.dataset.action) {
     return;
   }
   if (!user && form.matches('#editor, .comment-form')) {
+    visit?.record('auth_required');
     const parent = form.dataset.parent;
     return login(async () => {
       await resumeWriting();
@@ -522,12 +555,14 @@ async function submit(form, values, action = form.dataset.action) {
     const id = form.dataset.id;
     values.tags = values.tags.split(/[,\s#]+/u).filter(Boolean);
     const { post } = await api(id ? 'posts/' + id : 'posts', id ? 'PATCH' : 'POST', values);
+    visit?.record(id ? 'update_success' : 'publish_success');
     await navigate('/posts/' + post.id, true);
     toast(id ? '수정했어요.' : '게시글을 등록했어요.');
   } else if (form.classList.contains('comment-form')) {
     if (form.dataset.parent)
       values.parentId = googleLogin ? form.dataset.parent : Number(form.dataset.parent);
     const { comment } = await api(`posts/${form.dataset.id}/comments`, 'POST', values);
+    visit?.record(form.dataset.parent ? 'reply_success' : 'comment_success');
     if (!form.isConnected) return;
     const drafts = [...document.querySelectorAll('.comment-form')].filter(
       (f) => f !== form && f.elements.body.value,
@@ -554,9 +589,14 @@ document.addEventListener('submit', async (event) => {
   const error = form.querySelector('.error');
   error.textContent = '';
   button.disabled = true;
+  const op = form.id === 'auth' ? form.dataset.action
+    : form.id === 'editor' ? (form.dataset.id ? 'update' : 'publish')
+    : form.dataset.parent ? 'reply' : 'comment';
   try {
+    visit?.record(op + '_attempt');
     await submit(form, values);
   } catch (e) {
+    visit?.record(op + '_failure');
     if (!form.isConnected) return toast(e.message);
     error.textContent = e.message;
     if (form.id !== 'auth' && e.status === 401) login(() => toast('다시 등록해 주세요.'));

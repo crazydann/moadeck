@@ -172,6 +172,25 @@ service cloud.firestore {
       }
     }
 
+    // KST epoch day. Only anonymous increments of approved totals.
+    match /dailyCounts/{day}/metrics/{metric} {
+      function today() {
+        return int((request.time.toMillis() + 32400000) / 86400000);
+      }
+      function valid(old) {
+        return request.auth == null && day == string(today())
+          && metric in ['enter', 'hidden', 'visible', 'pagehide', 'restore', 'timeout', 'history', 'post_click', 'comments_click', 'service_click', 'navigate', 'back', 'page_change', 'filter_all', 'filter_made', 'filter_need', 'filter_test', 'filter_free', 'sort_latest', 'sort_comments', 'sort_popular', 'tag', 'search_open', 'search_clear', 'search_submit', 'search_empty', 'search_results', 'profile', 'auth_open', 'auth_switch', 'auth_required', 'dialog_close', 'verification_pending', 'profile_required', 'form_invalid', 'delete_prompt', 'reply_open', 'reply_cancel', 'editor_type', 'editor_start', 'comment_start', 'reply_start', 'retry', 'share_cancel', 'share_manual', 'scroll_25', 'scroll_50', 'scroll_75', 'scroll_100', 'screen_feed', 'screen_saved', 'screen_mine', 'screen_guide', 'screen_detail', 'screen_write', 'screen_edit', 'screen_error', 'login_attempt', 'login_success', 'login_failure', 'emailLogin_attempt', 'emailLogin_success', 'emailLogin_failure', 'emailSignup_attempt', 'emailSignup_success', 'emailSignup_failure', 'signup_attempt', 'signup_success', 'signup_failure', 'verify_attempt', 'verify_success', 'verify_failure', 'resend_attempt', 'resend_success', 'resend_failure', 'reset_attempt', 'reset_success', 'reset_failure', 'logout_attempt', 'logout_success', 'logout_failure', 'save_attempt', 'save_success', 'save_failure', 'unsave_attempt', 'unsave_success', 'unsave_failure', 'delete_attempt', 'delete_success', 'delete_failure', 'publish_attempt', 'publish_success', 'publish_failure', 'update_attempt', 'update_success', 'update_failure', 'comment_attempt', 'comment_success', 'comment_failure', 'reply_attempt', 'reply_success', 'reply_failure', 'share_attempt', 'share_success', 'share_failure', 'exit_feed', 'exit_saved', 'exit_mine', 'exit_guide', 'exit_detail', 'exit_write', 'exit_edit', 'exit_error', 'duration_feed_0_5', 'duration_feed_5_30', 'duration_feed_30_120', 'duration_feed_120_plus', 'duration_saved_0_5', 'duration_saved_5_30', 'duration_saved_30_120', 'duration_saved_120_plus', 'duration_mine_0_5', 'duration_mine_5_30', 'duration_mine_30_120', 'duration_mine_120_plus', 'duration_guide_0_5', 'duration_guide_5_30', 'duration_guide_30_120', 'duration_guide_120_plus', 'duration_detail_0_5', 'duration_detail_5_30', 'duration_detail_30_120', 'duration_detail_120_plus', 'duration_write_0_5', 'duration_write_5_30', 'duration_write_30_120', 'duration_write_120_plus', 'duration_edit_0_5', 'duration_edit_5_30', 'duration_edit_30_120', 'duration_edit_120_plus', 'duration_error_0_5', 'duration_error_5_30', 'duration_error_30_120', 'duration_error_120_plus', 'complete_discovery', 'complete_publish', 'complete_feedback', 'impression_write', 'impression_menu', 'impression_search', 'impression_filters', 'impression_sort', 'impression_intro', 'impression_card', 'impression_tag', 'impression_pagination', 'impression_detail', 'impression_service', 'impression_save', 'impression_share', 'impression_comment', 'impression_commentForm', 'impression_editor', 'impression_auth', 'impression_login', 'impression_reply', 'impression_submit', 'impression_dialog', 'impression_error']
+          && request.resource.data.keys().hasOnly(['total'])
+          && request.resource.data.total is int
+          && request.resource.data.total > old
+          && request.resource.data.total <= old + 100;
+      }
+      allow create: if valid(0);
+      allow update: if valid(resource.data.total);
+      allow list: if day.matches('[0-9]{5}') && int(day) < today()
+        && request.query.limit <= 200 && resource.data.total >= 20;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
