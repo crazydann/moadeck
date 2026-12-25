@@ -52,7 +52,7 @@ npx firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes --proj
 
 저장소 루트에서 다음 명령을 실행합니다. Node.js 24가 필요합니다.
 
-배포본은 Amplitude SDK와 동의 화면을 포함하지 않습니다. 기존 분석용 환경 변수는 무시합니다.
+기본 빌드는 분석을 끕니다. 운영용은 빌드 환경 변수 `MOA_BROWSER_KEY`에 moadeck_MK의 공개 수집 키를 지정합니다. 키는 브라우저에 공개되므로 Secret Key는 사용하지 마세요. [측정 범위](../analytics/README.md)
 
 ```sh
 npm ci --prefix community/firebase

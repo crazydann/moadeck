@@ -32,6 +32,7 @@ with test_server() as origin, sync_playwright() as api:
     flush()
     assert counts['impression_card'] == 1, counts
     p.locator('.sort select').select_option('popular')
+    expect(p.locator('#main[aria-busy=true]')).to_have_count(0)
     expect(p.locator('.sort select')).to_have_value('popular')
     p.locator('#search [name=q]').fill('개인검색어')
     p.locator('#search [name=q]').press('Enter')
