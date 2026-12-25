@@ -71,7 +71,7 @@ def exercise(page, base):
     page.locator('#mobile a[href="#/saved"]').click()
     post = page.locator('.open-post')
     expect(post).to_have_text(title)
-    expect(post).to_have_attribute('href', '#/posts/1')
+    expect(page.locator('.card-link')).to_have_attribute('href', '#/posts/1')
     post.click()
     expect(page).to_have_url(detail)
     expect(page.get_by_text(text, exact=True)).to_be_visible()

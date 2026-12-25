@@ -116,7 +116,13 @@ kbd { border:1px solid var(--line); font:13px sans-serif; color:#809087; backgro
 .tone2 { background:#cceede; color:#216c50 }
 .tone3 { background:#dce9ff; color:#4264a3 }
 .post h2 { margin:13px 0 6px; font-size:20px }
-.open-post:after { content:""; position:absolute; inset:0; border-radius:var(--radius) }
+.post { cursor:pointer }
+.card-link { display:block }
+.card-link:hover { color:var(--ink) }
+.card-link:focus-visible,.post:active { outline:2px solid var(--green); outline-offset:2px }
+.post:hover .open-post { color:var(--green) }
+.guest-note { margin-bottom:12px }
+.comment-form .guest-note { margin:8px 0 0; font-size:13px }
 .excerpt { color:#525f58; line-height:1.7; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .feedback { display:flex; align-items:flex-start; gap:9px; font-size:14px; line-height:1.65; color:#315746; background:#f0f8f3; border-radius:9px; padding:11px 14px; margin-top:15px; white-space:pre-wrap }
 .feedback b { color:var(--green); margin-right:6px }
@@ -142,12 +148,11 @@ kbd { border:1px solid var(--line); font:13px sans-serif; color:#809087; backgro
 .detail .actions { padding-block:12px; border-bottom:1px solid var(--line) }
 #comments { margin-top:26px }
 em { color:var(--green); font-style:normal }
-.comment-form,.login-comment { margin:16px 0; padding:15px; border:1px solid #d9e2dc; border-radius:12px; width:100% }
+.comment-form { margin:16px 0; padding:15px; border:1px solid #d9e2dc; border-radius:12px; width:100% }
 .comment-form:focus-within { border-color:var(--green) }
 .comment-form textarea { outline:none; resize:vertical; width:100% }
 .comment-form .btn { min-height:35px; padding-inline:14px; font-size:13px }
-.login-comment,.first { text-align:center; font-size:14px; color:var(--green); background:#f6faf7 }
-.first { padding:20px 0; background:none; color:var(--sub) }
+.first { text-align:center; font-size:14px; padding:20px 0; color:var(--sub) }
 .comment { padding:20px 0 8px }
 .comment + .comment { border-top:1px solid var(--line); margin-top:12px }
 .comment p { margin:10px 0 5px; line-height:1.75; white-space:pre-wrap }
@@ -254,7 +259,8 @@ dialog::backdrop { background:#0b271e66 }
   .banner { padding:19px 18px; border-radius:15px }
   .banner h1 { font-size:21px }
   .banner strong { display:block }
-  .banner p,.filters svg,.profile button > svg { display:none }
+  .banner p { display:block; max-width:56%; font-size:13px }
+  .filters svg,.profile button > svg { display:none }
   .banner img { right:0; bottom:0; max-width:54%; object-fit:contain }
   .banner a { font-size:12px; margin-top:11px }
   .filters { display:grid; grid-template-columns:auto repeat(4,1fr); gap:4px }

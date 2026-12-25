@@ -91,7 +91,7 @@ export function detail({ post, comments }, user, back) {
         ${postLinks(post, true)}
       </article>
       <section id="comments"><h2>댓글 <em>${comments.length}</em></h2>
-        ${user ? commentForm(post.id) : '<button data-login class="login-comment">로그인하고 댓글을 남겨 보세요.</button>'}
+        ${commentForm(post.id)}
         ${comments.length ? thread(post, comments) : '<p class="muted first">첫 댓글을 남겨 주세요.</p>'}
       </section>
     </div>

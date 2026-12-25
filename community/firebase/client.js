@@ -175,6 +175,8 @@ function readPost(snapshot, saved) {
 async function feed(user, params) {
   const { q, scope, type, page, sort } = feedFilters(params);
   check(scope === 'all' || user, '로그인이 필요해요.', 401);
+  const bookmarks = params.has('bookmarks') ? new Set(params.get('bookmarks').split(',').filter(Boolean)) : null;
+  if (bookmarks?.size === 0) return { posts: [], total: 0 };
   const saved = new Set();
   if (user) {
     for (const snapshot of (await getDocs(saves(user))).docs) saved.add(snapshot.id);
@@ -192,6 +194,7 @@ async function feed(user, params) {
   // Firestore has no native substring search. Only a search needs an exact result count.
   for await (const group of feedGroups(indexed, readActive, sort)) {
     for (const snapshot of group) {
+      if (bookmarks && !bookmarks.has(snapshot.id)) continue;
       const p = snapshot.data();
       if (type && p.type !== type) continue;
       if (scope === 'mine' && p.author.id !== user.id) continue;

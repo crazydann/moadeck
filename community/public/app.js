@@ -97,11 +97,21 @@ function toast(text) {
   toastTimer = setTimeout(() => ($('#toast').textContent = ''), 2600);
 }
 
+const bookmarkKey = 'moadeck:guest-saves:v1';
+function bookmarks() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(bookmarkKey) || '[]');
+    return new Set(ids.filter(id => typeof id === 'string' && /^[a-zA-Z0-9]+$/.test(id)));
+  } catch {
+    return new Set();
+  }
+}
+
 function header() {
   const routes = [
     ['/', 'home', '커뮤니티'],
     ['/saved', 'saved', '저장함'],
-    ['/mine', 'mine', '내 글'],
+    ...(user ? [['/mine', 'mine', '내 글']] : []),
   ];
   function links(mobile) {
     return routes
@@ -175,7 +185,31 @@ function emailDialog(action, notice = '') {
   $('#auth input, #auth button').focus();
 }
 
-function login(callback = () => render(), signup = false) {
+function explainPublishing(form) {
+  const button = form.querySelector('[type=submit]');
+  button.textContent = '로그인 후 ' + button.textContent;
+  form.querySelector('.error').insertAdjacentHTML('beforebegin',
+    '<p class="muted guest-note">공개 등록할 때만 로그인이 필요해요. 로그인 후 내용을 확인하고 등록해 주세요.</p>');
+}
+
+// Keep unpublished writing in memory while the user chooses a sign-in method.
+async function resumeWriting() {
+  const expectedVersion = version + 1;
+  const drafts = [...main.querySelectorAll('#editor, .comment-form')].map(form => ({
+    parent: form.dataset.parent, values: new FormData(form), editor: form.id === 'editor',
+  }));
+  await render();
+  if (version !== expectedVersion) return;
+  for (const { parent, values, editor } of drafts) {
+    if (parent) main.querySelector(`[data-reply="${parent}"]`)?.click();
+    const form = editor ? $('#editor') : main.querySelector(`form[data-parent="${parent}"]`);
+    if (!form) continue;
+    for (const [name, value] of values) form.elements.namedItem(name).value = value;
+    if (editor) updateEditor(form);
+  }
+}
+
+function login(callback = resumeWriting, signup = false) {
   afterLogin = callback;
   if (googleLogin) {
     const fields = signup
@@ -250,7 +284,8 @@ async function render(anchor = route().hash.slice(1), search = false) {
     let content, event, fields;
     let posts = [],
       comments = [];
-    if (!user && (writing || options.scope !== 'all')) {
+    const localIds = user ? null : bookmarks();
+    if (!user && (edit || options.scope === 'mine')) {
       content = message(
         '로그인이 필요해요',
         '로그인 후 이용할 수 있어요.',
@@ -262,6 +297,7 @@ async function render(anchor = route().hash.slice(1), search = false) {
     } else if (postId) {
       const data = await api('posts/' + postId);
       if (edit && data.post.author.id !== user.id) throw new Error('작성자만 수정할 수 있어요.');
+      if (localIds) data.post.saved = localIds.has(postId);
       posts = [data.post];
       comments = data.comments;
       event = edit ? 'editor_opened' : 'post_viewed';
@@ -272,10 +308,18 @@ async function render(anchor = route().hash.slice(1), search = false) {
       fields = { type: options.type || 'made', editing: false };
       content = editor(fields.type, undefined, back);
     } else {
-      const data = await api('posts?' + new URLSearchParams(options));
+      const params = new URLSearchParams(options);
+      if (localIds && options.scope === 'saved') {
+        params.set('scope', 'all');
+        params.set('bookmarks', [...localIds].join(','));
+      }
+      const data = await api('posts?' + params);
       if (request !== version) return;
       if (options.page > 1 && !data.posts.length) return navigate(listHref({ page: 1 }), true);
-      content = feed(data, options);
+      if (localIds) {
+        for (const post of data.posts) post.saved = localIds.has(String(post.id));
+      }
+      content = feed(data, options, !user);
       posts = data.posts;
       event = 'feed_viewed';
       fields = {
@@ -289,6 +333,7 @@ async function render(anchor = route().hash.slice(1), search = false) {
     if (request !== version) return;
     main.innerHTML = content;
     if ($('#editor')) updateEditor($('#editor'));
+    if (!user) main.querySelectorAll('#editor, .comment-form').forEach(explainPublishing);
     visiblePosts = new Map(posts.map((post) => [String(post.id), post]));
     commentAuthors = new Map(comments.map((comment) => [String(comment.id), comment.author.id]));
     // Login, saves and new comments can redraw the same screen without another visit.
@@ -361,12 +406,25 @@ async function save(button) {
   const { save: id } = button.dataset;
   const remove = button.getAttribute('aria-pressed') === 'true';
   const post = visiblePost(id);
-  const { saved } = await api(`posts/${id}/save`, remove ? 'DELETE' : 'PUT');
+  let saved;
+  if (user) {
+    ({ saved } = await api(`posts/${id}/save`, remove ? 'DELETE' : 'PUT'));
+  } else {
+    const ids = bookmarks();
+    if (remove) ids.delete(id);
+    else ids.add(id);
+    try {
+      localStorage.setItem(bookmarkKey, JSON.stringify([...ids]));
+    } catch {
+      throw new Error('브라우저에 저장할 수 없어요. 사이트 데이터 설정을 확인해 주세요.');
+    }
+    saved = !remove;
+  }
   track(saved ? 'post_saved' : 'post_unsaved', post);
   if (!button.isConnected) return;
   if (!saved && route().pathname === '/saved') await render();
   else button.outerHTML = saveButton(id, saved);
-  toast(saved ? '저장함에 담았어요.' : '저장함에서 뺐어요.');
+  toast(saved ? (user ? '저장함에 담았어요.' : '이 브라우저에 저장했어요.') : '저장함에서 뺐어요.');
 }
 
 async function handle(button) {
@@ -390,19 +448,11 @@ async function handle(button) {
   if ('retry' in data) return render();
   if ('logout' in data) {
     await api('logout', 'POST', {});
-    await navigate('/');
+    if (button.closest('dialog')) dialog.close();
+    else await navigate('/');
     toast('로그아웃했어요.');
   }
-  if (data.save) {
-    if (!user)
-      return login(async () => {
-        await api(`posts/${data.save}/save`, 'PUT');
-        track('post_saved', visiblePost(data.save));
-        await render();
-        toast('저장함에 담았어요.');
-      });
-    return save(button);
-  }
+  if (data.save) return save(button);
   if (data.share) return share(data.share);
   if (data.delete)
     modal(
@@ -419,14 +469,10 @@ async function handle(button) {
     toast('글을 삭제했어요.');
   }
   if (data.reply) {
-    if (!user)
-      return login(async () => {
-        await render('comment-' + data.reply);
-        $(`[data-reply="${data.reply}"]`)?.click();
-      });
     if (button.nextElementSibling?.matches('form')) return button.nextElementSibling.remove();
     const id = route().pathname.split('/')[2];
     button.insertAdjacentHTML('afterend', commentForm(id, data.reply));
+    if (!user) explainPublishing(button.nextElementSibling);
     button.nextElementSibling.elements.body.focus();
   }
   if ('cancel' in data) button.form.remove();
@@ -434,7 +480,11 @@ async function handle(button) {
 
 document.addEventListener('click', async (event) => {
   if (!event.target.closest('.profile')) closeProfile();
-  const a = event.target.closest('a');
+  let a = event.target.closest('a');
+  // Whitespace between independent card controls also opens the post.
+  if (!a && !event.target.closest('button, input, textarea, select') && !window.getSelection()?.toString()) {
+    a = event.target.closest('.post')?.querySelector('.card-link');
+  }
   if (a) {
     if (a.matches('a.external[data-post]')) {
       track('service_clicked', {
@@ -459,9 +509,7 @@ document.addEventListener('click', async (event) => {
     ) {
       event.preventDefault();
       const path = a.hash.slice(1);
-      const open = () => navigate(path);
-      if (!user && /^\/(write|mine|saved)(?:[?#]|$)/.test(path)) login(open);
-      else open();
+      navigate(path);
       return;
     }
     if (
@@ -481,9 +529,7 @@ document.addEventListener('click', async (event) => {
       $('#comments textarea')?.focus({ preventScroll: true });
       return;
     }
-    const open = () => navigate(a.href);
-    if (!user && ['/write', '/mine', '/saved'].includes(a.pathname)) login(open);
-    else open();
+    navigate(a.href);
     return;
   }
   const button = event.target.closest('button');
@@ -517,6 +563,15 @@ async function submit(form, values, action = form.dataset.action) {
     header();
     await callback();
     return;
+  }
+  if (!user && form.matches('#editor, .comment-form')) {
+    const parent = form.dataset.parent;
+    return login(async () => {
+      await resumeWriting();
+      const restored = parent == null ? $('#editor') : main.querySelector(`form[data-parent="${parent}"]`);
+      restored?.querySelector('[type=submit]').focus();
+      if (restored) toast('작성한 내용을 확인하고 등록해 주세요.');
+    });
   }
   if (form.id === 'editor') {
     const id = form.dataset.id;

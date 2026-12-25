@@ -30,6 +30,11 @@ export function feed(db, params, user) {
   const { type, scope, sort, page, q } = feedFilters(params);
   const filters = ['p.deleted_at IS NULL'];
   const args = [];
+  if (params.has('bookmarks')) {
+    const ids = params.get('bookmarks').split(',').filter(id => /^[1-9]\d*$/.test(id));
+    filters.push('p.id IN (SELECT value FROM json_each(?))');
+    args.push(JSON.stringify(ids.map(Number)));
+  }
   if (scope !== 'all') {
     check(user, '로그인이 필요합니다.', 401);
     filters.push(

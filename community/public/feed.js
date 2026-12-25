@@ -3,7 +3,7 @@ import { icon, esc, badge, types, time, avatar, cta, writeLink, message } from '
 
 export const banner = `<section class="banner">
   <div><h1>혼자 만들고, <strong>함께 완성하는 곳</strong></h1>
-  <p>내가 만든 서비스를 나누고, 서로의 피드백으로 키워 보세요.</p>
+  <p>가입 없이 둘러보고 마음에 드는 글을 저장하세요.</p>
   <a href="/guide">모아덱 이용 가이드 ${icon('arrow', 16)}</a></div>
   <img src="${pages ? './' : '/'}welcome.svg" alt="">
 </section>`;
@@ -81,14 +81,18 @@ export function byline(post) {
     ${post.createdAt !== post.updatedAt ? '<small>수정됨</small>' : ''}
     <span class="views" title="누적 조회수">조회 <b data-views>${Number(post.viewCount ?? 0).toLocaleString('ko-KR')}</b></span></div>`;
 }
+function feedbackBox({ feedback, type }) {
+  return feedback ? `<div class="feedback">${icon('free', 18)}<p><b>${types[type].ask}</b> ${esc(feedback)}</p></div>` : '';
+}
+
 export function postLinks(post, detail = false) {
-  const { id, type, url, saved, tags, feedback, commentCount } = post;
+  const { id, type, url, saved, tags, commentCount } = post;
   const label = ['made', 'test'].includes(type) ? '서비스 써보기' : '관련 링크';
   const link = url
     ? `<a class="external" data-post="${id}" target="_blank" rel="noopener noreferrer nofollow ugc"
     href="${esc(url)}" title="${esc(url)}">${label} ${icon('go', 16)}</a>`
     : '';
-  return `${feedback ? `<div class="feedback">${icon('free', 18)}<p><b>${types[type].ask}</b> ${esc(feedback)}</p></div>` : ''}
+  return `${detail ? feedbackBox(post) : ''}
     ${tags.length ? `<div class="tags">${tags.map((tag) => `<a href="/?q=${encodeURIComponent(tag)}">#${esc(tag)}</a>`).join('')}</div>` : ''}
     ${detail && link ? `<div class="visit">${icon('link', 18)}<span>${esc(new URL(url).host)}</span>${link}</div>` : ''}
     <div class="actions">
@@ -101,9 +105,12 @@ export function postLinks(post, detail = false) {
 
 function summary(post, scope) {
   return `<article class="card post">
-    ${byline(post)}
-    <h2><a class="open-post" href="/posts/${post.id}">${esc(post.title)}</a></h2>
-    <p class="excerpt">${esc(post.body)}</p>
+    <a class="card-link" href="/posts/${post.id}" aria-labelledby="title-${post.id}">
+      ${byline(post)}
+      <h2 id="title-${post.id}" class="open-post">${esc(post.title)}</h2>
+      <p class="excerpt">${esc(post.body)}</p>
+      ${feedbackBox(post)}
+    </a>
     ${postLinks(post)}
     ${scope === 'mine' ? `<a class="edit" href="/posts/${post.id}/edit">수정</a>` : ''}
   </article>`;
@@ -139,7 +146,7 @@ function empty({ scope, q, type }) {
   );
 }
 
-export function feed({ posts, total, more }, options) {
+export function feed({ posts, total, more }, options, guest = false) {
   const { scope, q, type, sort, page } = options;
   const title = { all: '커뮤니티', saved: '저장함', mine: '내 글' }[scope];
   const pageCount = total == null ? page + Number(more) : Math.ceil(total / 15);
@@ -154,6 +161,7 @@ export function feed({ posts, total, more }, options) {
         <option value="popular" ${sort === 'popular' ? 'selected' : ''}>인기순</option>
         </select>${icon('down', 15)}</label>
       </div>
+      ${guest && scope === 'saved' ? '<p class="muted guest-note">이 브라우저에 저장한 글이에요. 계정 저장함과 별도로 보관되며 사이트 데이터를 지우면 사라져요.</p>' : ''}
       <nav class="filters" aria-label="글 유형">${Object.entries(filters)
         .map(
           ([k, v]) => `<a
