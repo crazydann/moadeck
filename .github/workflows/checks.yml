@@ -4,6 +4,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      conversion_check:
+        description: Send two isolated moadeck_qa conversion events
+        type: boolean
+        default: false
       delivery_check:
         description: Send a single labelled SDK delivery check
         type: boolean
@@ -39,6 +43,8 @@ jobs:
             exit 1
           }
           google-chrome --version
+      - name: Check publish and outbound SDK events
+        run: python ../checks/conversions.py ${{ inputs.conversion_check && '--verify-receipt' || '' }}
       - name: Public SDK receipt
         if: inputs.delivery_check == true
         run: python ../checks/receipt.py
