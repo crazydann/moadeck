@@ -1,7 +1,7 @@
 import { createVisit } from './visit.mjs';
 
 export const surfaces = {
-    write: 'a[href^="/write"]', menu: '#mobile a:not([href^="/write"])', search: '#search', filters: '.filters a', sort: '.sort select', intro: '.intro',
+    write: 'a[href^="/write"], a[href^="#/write"]', menu: '#mobile a', search: '#search', filters: '.filters a', sort: '.sort select', intro: '.intro',
     card: '.card-link', tag: '.tags a', pagination: '.pages a', detail: '.detail-head',
     service: '.external', save: '[data-save]', share: '[data-share]', comment: '.comment',
     commentForm: '.comment-form', editor: '#editor', auth: '#auth', login: '[data-login]',

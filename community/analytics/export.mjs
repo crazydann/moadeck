@@ -44,6 +44,16 @@ export async function sendDay(day, key, request = fetch) {
 }
 
 if (import.meta.main) {
+  if (!process.env.AMPLITUDE_API_KEY) {
+    console.log('::error::Missing repository secret AMPLITUDE_API_KEY');
+    process.exit(1);
+  }
   const day = dayNumber() - Number(process.env.DAYS_AGO || 1);
-  console.log('Daily metrics accepted:', await sendDay(day, process.env.AMPLITUDE_API_KEY));
+  try {
+    console.log('Daily metrics accepted:', await sendDay(day, process.env.AMPLITUDE_API_KEY));
+  } catch (error) {
+    const safe = /^(firestore.googleapis.com|api2.amplitude.com) HTTP [0-9]+$/.test(error.message);
+    console.log('::error::' + (safe ? error.message : 'Daily export failed, check day and service status'));
+    process.exitCode = 1;
+  }
 }
