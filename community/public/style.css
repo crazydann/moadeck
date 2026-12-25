@@ -34,7 +34,7 @@ main[aria-busy=true]:empty:before { content:"불러오는 중…"; color:var(--s
 .muted { color:var(--sub); font-size:14px; line-height:1.75 }
 .error { color:#b0372e; font-size:14px; margin-top:16px }
 .error:empty,[hidden],#mobile,.toggle-search { display:none }
-#toast:not(:empty) { background:#1b3028; color:white; border-radius:12px; padding:14px 22px; position:fixed; left:50%; transform:translateX(-50%); bottom:38px; z-index:10; width:max-content; max-width:90% }
+#toast:not(:empty) { pointer-events:none; background:#1b3028; color:white; border-radius:12px; padding:14px 22px; position:fixed; left:50%; transform:translateX(-50%); bottom:38px; z-index:10; width:max-content; max-width:90% }
 header { border-bottom:1px solid var(--line); background:white; position:relative; z-index:3 }
 .top,.logo,.top nav,#search,.byline,.actions,.modal-head,.buttons,.tags,.visit,.detail-head,.feed-title,.sort,.query,.pages {
   display:flex; align-items:center
@@ -215,6 +215,7 @@ dialog::backdrop { background:#0b271e66 }
   html { scroll-padding-bottom:90px }
   body:has(#editor) #mobile { display:none }
   body:has(#editor) main { padding-bottom:32px }
+  #toast:not(:empty) { bottom:calc(80px + env(safe-area-inset-bottom)) }
   #mobile { display:flex; justify-content:space-around; position:fixed; bottom:0; left:0; right:0; border-top:1px solid var(--line); background:white; padding:9px 0 calc(8px + env(safe-area-inset-bottom)); z-index:2 }
   #mobile a { display:flex; align-items:center; flex-direction:column; font-weight:500; gap:3px; font-size:11px; color:var(--sub); min-width:60px }
   #mobile a[aria-current] { color:var(--green); font-weight:700 }
