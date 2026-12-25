@@ -57,7 +57,7 @@ export function feedFilters(params) {
   const q = text(params.get('q') ?? '', '검색어', 0, 100);
   check(!type || types.includes(type), '글 유형을 확인해 주세요.');
   check(['all', 'mine', 'saved'].includes(scope), '목록을 확인해 주세요.');
-  check(['comments', 'latest'].includes(sort), '정렬 기준을 확인해 주세요.');
+  check(['comments', 'latest', 'popular'].includes(sort), '정렬 기준을 확인해 주세요.');
   check(/^[1-9]\d{0,8}$/.test(page), '페이지 번호를 확인해 주세요.');
   return { type, scope, sort, page: Number(page), q };
 }

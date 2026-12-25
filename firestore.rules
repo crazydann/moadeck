@@ -154,6 +154,12 @@ service cloud.firestore {
       allow get: if resource.data.deleted == false;
       allow list: if request.query.limit <= 50 && resource.data.deleted == false;
       allow create: if verified() && validId(postId) && newPost(request.resource.data);
+      // Anonymous readers can only add one view to a published post.
+      allow update: if resource.data.deleted == false
+        && (request.auth == null || request.auth.uid != resource.data.author.id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount'])
+        && request.resource.data.viewCount is int
+        && request.resource.data.viewCount == resource.data.get('viewCount', 0) + 1;
       allow update: if verified() && resource.data.deleted == false
         && (editPost(resource.data, request.resource.data)
           || recordComment(postId, resource.data, request.resource.data));

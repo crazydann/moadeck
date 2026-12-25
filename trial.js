@@ -25,6 +25,7 @@ function list(posts, params) {
       (!type || p.type === type) &&
       [p.title, p.body, p.feedback, ...p.tags].some((t) => t.toLowerCase().includes(q.toLowerCase())),
   );
+  if (sort === 'popular') results.sort((a, b) => (b.viewCount ?? 0) - (a.viewCount ?? 0));
   if (sort === 'comments') {
     const last = (p) => p.comments.at(-1)?.id || 0;
     results.sort((a, b) => last(b) - last(a));

@@ -22,6 +22,37 @@ function postInfo(post) {
   return { id: post.id, type: post.type, author: post.author.id === user?.id };
 }
 
+// Count only rendered details. Reserve the browser window before the network round trip.
+const recentViews = new Map();
+function recordView(post) {
+  if (localTrial || post.author.id === user?.id) return;
+  const key = 'moadeck:view:' + post.id;
+  const counter = main.querySelector('[data-views]');
+  async function count() {
+    const now = Date.now();
+    let last = recentViews.get(key);
+    try {
+      last = Number(localStorage.getItem(key)) || last;
+    } catch { /* Storage may be blocked. */ }
+    if (last && now >= last && now - last < 30 * 60 * 1000) return;
+    recentViews.set(key, now);
+    try {
+      localStorage.setItem(key, String(now));
+    } catch { /* Keep the in-memory fallback. */ }
+    try {
+      const { viewCount } = await api('posts/' + post.id + '/view', 'POST', {});
+      if (counter?.isConnected) counter.textContent = viewCount.toLocaleString('ko-KR');
+    } catch {
+      recentViews.delete(key);
+      try {
+        if (Number(localStorage.getItem(key)) === now) localStorage.removeItem(key);
+      } catch { /* Reading must still work without storage or write access. */ }
+    }
+  }
+  if (navigator.locks) navigator.locks.request(key, count).catch(() => {});
+  else void count();
+}
+
 function visiblePost(id) {
   const post = visiblePosts.get(String(id));
   if (post) return postInfo(post);
@@ -262,6 +293,7 @@ async function render(anchor = route().hash.slice(1), search = false) {
     commentAuthors = new Map(comments.map((comment) => [String(comment.id), comment.author.id]));
     // Login, saves and new comments can redraw the same screen without another visit.
     if (!event || displayedPath !== screen) view(event, fields);
+    if (event === 'post_viewed' && displayedPath !== screen) recordView(posts[0]);
     displayedPath = event ? screen : undefined;
     if (search && event === 'feed_viewed' && fields.search) track('search_completed', fields);
   } catch (err) {

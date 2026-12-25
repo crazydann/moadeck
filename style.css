@@ -107,6 +107,8 @@ kbd { border:1px solid var(--line); font:13px sans-serif; color:#809087; backgro
 .post:hover { border-color:#c7d6cd }
 .byline { gap:7px; color:#4d5953; font-size:13px; flex-wrap:wrap }
 .badge { padding:4px 10px; border-radius:7px; font-weight:700; gap:5px; margin-right:5px; font-size:13px }
+.views { white-space:nowrap; color:var(--sub); font-variant-numeric:tabular-nums }
+.views b { font-weight:600 }
 .byline time,.byline small,.dot { color:#738078 }
 .avatar { border-radius:50%; width:23px; height:23px; font-size:12px; font-weight:bold }
 .tone0 { background:#e8e2fe; color:#7450ab }
