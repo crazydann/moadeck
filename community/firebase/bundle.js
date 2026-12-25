@@ -39,7 +39,19 @@ export async function bundle(out, file) {
       ? { __EMULATOR__: 'true', __WEB_CONFIG__: JSON.stringify(config) }
       : { __EMULATOR__: 'false' },
   });
+  const key = !emulator && process.env.MOA_BROWSER_KEY;
+  if (key) {
+    if (config.projectId !== 'moadeck-82064' || !/^[0-9a-f]{32}$/.test(key)) throw Error('Check public project key');
+    await build({
+      entryPoints:[join(import.meta.dirname,'amplitude.js')], bundle:true, format:'esm',
+      platform:'browser', minify:true, outfile:join(out,'product-sdk.js'),
+      define:{ __PUBLIC_KEY__: JSON.stringify(key) },
+    });
+    for (const file of ['observe.mjs','visit.mjs']) {
+      writeFileSync(join(out,file),readFileSync(join(import.meta.dirname,'../analytics',file)));
+    }
+  }
   return emulator
     ? "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8787"
-    : `script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; frame-src https://${config.authDomain}; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com https://${config.authDomain}`;
+    : `script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; frame-src https://${config.authDomain}; connect-src 'self' ${key ? 'https://api2.amplitude.com ' : ''}https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com https://${config.authDomain}`;
 }

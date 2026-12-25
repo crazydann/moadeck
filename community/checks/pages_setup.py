@@ -26,7 +26,7 @@ class StaticHandler(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def static_site():
+def static_site(sdk=False):
     with tempfile.TemporaryDirectory(prefix='moadeck-setup-') as folder:
         config = Path(folder, 'test.json')
         marker = 'example-never-export-this-value'
@@ -38,10 +38,10 @@ def static_site():
         www.mkdir()
         site = www / 'moadeck'
         subprocess.run(['node', 'community/pages/build.js', site, config],
-                       cwd=ROOT, check=True, timeout=60, env={**os.environ, 'AMPLITUDE_API_KEY': 'a' * 32})
+                       cwd=ROOT, check=True, timeout=60, env={**os.environ, 'MOA_BROWSER_KEY': 'a' * 32 if sdk else ''})
         assert not (site / 'analytics.js').exists()
         assert not (site / 'amplitude-sdk.js').exists()
-        assert 'amplitude' not in (site / 'index.html').read_text().lower()
+        assert ('amplitude' in (site / 'index.html').read_text().lower()) == sdk
         for path in site.rglob('*'):
             if path.is_file() and marker.encode() in path.read_bytes():
                 raise AssertionError('공개할 수 없는 설정이 빌드에 포함됐어요.')

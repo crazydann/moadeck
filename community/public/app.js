@@ -5,14 +5,15 @@ import { commentForm, detail, editor, updateEditor } from './post.js';
 
 // Clear the previous optional analytics preference and random ID on upgrade.
 try {
-  localStorage.removeItem('moadeck:analytics:v1');
+  if (localStorage.getItem('moadeck:analytics:v1') !== 'off') localStorage.removeItem('moadeck:analytics:v1');
 } catch { /* Storage is optional. */ }
 
-let visit;
+import * as mode from './mode.js';
+let visit = mode.productEvents;
 const countsMode = document.querySelector('meta[name="aggregate-counts"]')?.content;
 if (countsMode && !localTrial) {
   try {
-    const { startCounts } = await import(countsMode === 'daily' ? './metrics/pages.mjs' : '/metrics/start.mjs');
+    const { startCounts } = await import('/metrics/start.mjs');
     visit = startCounts();
   } catch { /* Analytics must never prevent access. */ }
 }

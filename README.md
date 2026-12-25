@@ -12,7 +12,7 @@ GitHub Pages는 Firebase 인증의 승인된 도메인과 Firestore 공개 글 �
 
 [공개 글 활동 통계](https://crazydann.github.io/moadeck/stats.html)는 열 때만 현재 공개 글과 댓글의 집계용 필드를 읽습니다. 글·댓글·답글은 한국 시간 기준으로 집계하고 조회수는 누적 합계만 표시합니다. 방문자나 작성자별 이력을 만들지 않습니다.
 
-현재 Amplitude 수집은 꺼져 있습니다. [과거 지표 정의와 집계 방법](community/analytics/README.md)
+운영 사이트는 Amplitude Browser SDK로 방문 중 행동을 측정합니다. [수집 범위와 지표 정의](community/analytics/README.md)
 
 ## 로컬 서버 시작하기
 

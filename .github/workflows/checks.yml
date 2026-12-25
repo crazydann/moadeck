@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      delivery_check:
+        description: Send a single labelled SDK delivery check
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -34,7 +39,12 @@ jobs:
             exit 1
           }
           google-chrome --version
-      - name: Static build, no tracking and Firebase setup transitions
+      - name: Public SDK receipt
+        if: inputs.delivery_check == true
+        run: python ../checks/receipt.py
+      - name: SDK payload and temporary identifiers
+        run: python ../checks/sdk.py
+      - name: Static build and Firebase setup transitions
         run: python ../checks/pages_setup.py
       - name: Firestore access rules
         run: |

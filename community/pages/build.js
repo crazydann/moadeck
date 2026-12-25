@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('출력할 새 폴더를 지정하세요.');
@@ -28,6 +28,9 @@ if (connected) {
     copyFileSync(join(import.meta.dirname, file), join(out, file));
   }
   copyFileSync(join(import.meta.dirname, 'connected.js'), join(out, 'mode.js'));
+  if (process.env.MOA_BROWSER_KEY) {
+    appendFileSync(join(out,'mode.js'), readFileSync(join(import.meta.dirname,'product.js'),'utf8'));
+  }
   copyFileSync(join(import.meta.dirname, '../firebase/firestore.rules'), join(out, 'firestore.rules'));
 }
 if (!config || connected) {
@@ -53,15 +56,6 @@ let html = readFileSync(join(source, 'index.html'), 'utf8')
     connected ? ' <a href="./setup.html" target="_blank" rel="noopener">연결 상태 확인</a>' : ''
   }</div>`,
   );
-if (connected && process.env.MOA_DAILY_COUNTS === '1') {
-  const configData = JSON.parse(readFileSync(config, 'utf8'));
-  if (configData.projectId !== 'moadeck-82064') throw new Error('Unexpected analytics project');
-  mkdirSync(join(out, 'metrics'));
-  for (const file of ['pages.mjs','daily.mjs','observe.mjs','visit.mjs']) {
-    copyFileSync(join(import.meta.dirname, '../analytics', file), join(out, 'metrics', file));
-  }
-  html = html.replace('<head>', '<head><meta name="aggregate-counts" content="daily">');
-}
 if (connected) {
   // The connection check runs before the app mounts.
   html = html.replace(

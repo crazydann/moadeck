@@ -82,13 +82,15 @@ with sync_playwright() as runner:
             page = browser.new_page(viewport={'width': width, 'height': 850})
             stage = f"{width}px home"
             unexpected = []
+            # Never send automated browsing events to production.
+            page.add_init_script("Object.defineProperty(navigator, 'globalPrivacyControl', {value:true})")
 
             def block_collector(route):
                 unexpected.append('upload')
                 route.abort()
 
             page.route('https://*.amplitude.com/**', block_collector)
-            page.on('request', lambda r: unexpected.append('sdk') if r.url in (BASE + 'amplitude-sdk.js', BASE + 'analytics.js') else None)
+            page.on('request', lambda r: unexpected.append('sdk') if r.url in (BASE + 'product-sdk.js', BASE + 'amplitude-sdk.js', BASE + 'analytics.js') else None)
             if width == 390:
                 page.add_init_script("localStorage.setItem('moadeck:analytics:v1', JSON.stringify({id: crypto.randomUUID(), until: Date.now()+86400000}))")
             response = page.goto(BASE, wait_until='domcontentloaded')

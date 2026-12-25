@@ -9,6 +9,7 @@
     "test": "node --test test/*.mjs"
   },
   "dependencies": {
+    "@amplitude/analytics-browser": "2.55.3",
     "firebase": "13.5.1"
   },
   "devDependencies": {
