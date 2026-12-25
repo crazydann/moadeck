@@ -218,3 +218,30 @@ test('공개 글은 비회원과 다른 회원만 조회수를 한 번에 1씩 �
   await assertSucceeds(updateDoc(own, { deleted: true, updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(ref, add));
 });
+
+test('일별 합계는 당일 비회원 증가만 허용하고 전날 20건 이상만 공개한다', async () => {
+  const today = Math.floor((Date.now()+32400000)/86400000);
+  const path = 'dailyCounts/' + today + '/metrics/';
+  const yesterday = 'dailyCounts/' + (today-1) + '/metrics/';
+  const counter = doc(guest,path+'enter');
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await deleteDoc(doc(db,path+'enter'));
+    await setDoc(doc(db,yesterday+'enter'), {total:20});
+    await setDoc(doc(db,yesterday+'hidden'), {total:19});
+  });
+  await assertSucceeds(setDoc(counter,{total:increment(1)},{merge:true}));
+  await assertSucceeds(updateDoc(counter,{total:increment(2)}));
+  await assertFails(updateDoc(counter,{total:increment(-1)}));
+  await assertFails(updateDoc(counter,{total:increment(101)}));
+  await assertFails(updateDoc(counter,{total:increment(1),email:'secret'}));
+  await assertFails(setDoc(doc(guest,path+'unknown'),{total:1}));
+  await assertFails(setDoc(doc(maker.db,path+'visible'),{total:1}));
+  await assertFails(setDoc(doc(guest,yesterday+'enter'),{total:21}));
+  await assertFails(getDoc(counter));
+  const totals = p => getDocs(query(collection(guest,p.slice(0,-1)),where('total','>=',20),limit(200)));
+  await assertFails(totals(path));
+  await assertFails(getDocs(collection(guest,yesterday.slice(0,-1))));
+  const result = await assertSucceeds(totals(yesterday));
+  assert.deepEqual(result.docs.map(d => d.id),['enter']);
+});

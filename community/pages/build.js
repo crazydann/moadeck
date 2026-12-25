@@ -53,6 +53,15 @@ let html = readFileSync(join(source, 'index.html'), 'utf8')
     connected ? ' <a href="./setup.html" target="_blank" rel="noopener">연결 상태 확인</a>' : ''
   }</div>`,
   );
+if (connected && process.env.MOA_DAILY_COUNTS === '1') {
+  const configData = JSON.parse(readFileSync(config, 'utf8'));
+  if (configData.projectId !== 'moadeck-82064') throw new Error('Unexpected analytics project');
+  mkdirSync(join(out, 'metrics'));
+  for (const file of ['pages.mjs','daily.mjs','observe.mjs','visit.mjs']) {
+    copyFileSync(join(import.meta.dirname, '../analytics', file), join(out, 'metrics', file));
+  }
+  html = html.replace('<head>', '<head><meta name="aggregate-counts" content="daily">');
+}
 if (connected) {
   // The connection check runs before the app mounts.
   html = html.replace(
