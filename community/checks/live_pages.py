@@ -116,6 +116,20 @@ with sync_playwright() as runner:
                 expect(page.locator('#main[aria-busy=true]')).to_have_count(0, timeout=20000)
                 expect(sort).to_have_value('comments')
                 expect(page.locator('.feed-title h2')).to_have_text('커뮤니티')
+                stage = f"{width}px popular"
+                sort.select_option('popular')
+                expect(page.locator('#main[aria-busy=true]')).to_have_count(0, timeout=20000)
+                expect(sort).to_have_value('popular')
+                expect(page.locator('.feed-title h2')).to_have_text('커뮤니티')
+                cards = page.locator('.post')
+                counters = cards.locator('[data-views]')
+                expect(counters).to_have_count(cards.count())
+                counts = [int(text.replace(',', '')) for text in counters.all_text_contents()]
+                if counts != sorted(counts, reverse=True):
+                    raise AssertionError('조회수가 높은 글부터 표시되어야 합니다.')
+                if page.evaluate('document.documentElement.scrollWidth > innerWidth'):
+                    raise AssertionError('인기순 화면 가로 스크롤')
+                print(f'::notice title=Popular::{width}px posts={len(counts)}')
             stage = f"{width}px guide"
             page.locator('.banner a').click()
             expect(page.locator('.guide h1')).to_have_text('모아덱 이용 가이드')
