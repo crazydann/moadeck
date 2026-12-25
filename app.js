@@ -3,24 +3,12 @@ import { avatar, cta, esc, icon, message } from './common.js';
 import { feed, guide, listHref, listOptions, saveButton } from './feed.js';
 import { commentForm, detail, editor, updateEditor } from './post.js';
 
-// A content blocker or a missing analytics asset must never prevent reading or writing.
-let analytics, currentView;
-function track(name, fields) {
-  analytics?.track(name, fields);
-}
+// Clear the previous optional analytics preference and random ID on upgrade.
+try {
+  localStorage.removeItem('moadeck:analytics:v1');
+} catch { /* Storage is optional. */ }
 
-function view(name, fields) {
-  currentView = name ? { name, fields } : null;
-  if (name) track(name, fields);
-}
-
-let visiblePosts = new Map();
-let commentAuthors = new Map();
 let displayedPath;
-
-function postInfo(post) {
-  return { id: post.id, type: post.type, author: post.author.id === user?.id };
-}
 
 // Count only rendered details. Reserve the browser window before the network round trip.
 const recentViews = new Map();
@@ -51,11 +39,6 @@ function recordView(post) {
   }
   if (navigator.locks) navigator.locks.request(key, count).catch(() => {});
   else void count();
-}
-
-function visiblePost(id) {
-  const post = visiblePosts.get(String(id));
-  if (post) return postInfo(post);
 }
 
 const $ = (selector) => document.querySelector(selector);
@@ -258,13 +241,13 @@ dialog.addEventListener('close', () => {
   }
 });
 
-function navigate(url, replace = false, search = false) {
+function navigate(url, replace = false) {
   const from = isList() ? route().pathname + route().search : history.state?.from;
   history[replace ? 'replaceState' : 'pushState']({ from }, '', hrefFor(url));
-  return render(undefined, search);
+  return render();
 }
 
-async function render(anchor = route().hash.slice(1), search = false) {
+async function render(anchor = route().hash.slice(1)) {
   const request = ++version;
   dialog.close();
   const path = route().pathname;
@@ -281,9 +264,7 @@ async function render(anchor = route().hash.slice(1), search = false) {
     if (request !== version) return;
     user = me.user;
     header();
-    let content, event, fields;
-    let posts = [],
-      comments = [];
+    let content, openedPost;
     const localIds = user ? null : bookmarks();
     if (!user && (edit || options.scope === 'mine')) {
       content = message(
@@ -298,15 +279,10 @@ async function render(anchor = route().hash.slice(1), search = false) {
       const data = await api('posts/' + postId);
       if (edit && data.post.author.id !== user.id) throw new Error('작성자만 수정할 수 있어요.');
       if (localIds) data.post.saved = localIds.has(postId);
-      posts = [data.post];
-      comments = data.comments;
-      event = edit ? 'editor_opened' : 'post_viewed';
-      fields = edit ? { type: data.post.type, editing: true } : postInfo(data.post);
+      if (!edit) openedPost = data.post;
       content = edit ? editor(data.post.type, data.post, '/posts/' + postId) : detail(data, user, back);
     } else if (writing) {
-      event = 'editor_opened';
-      fields = { type: options.type || 'made', editing: false };
-      content = editor(fields.type, undefined, back);
+      content = editor(options.type || 'made', undefined, back);
     } else {
       const params = new URLSearchParams(options);
       if (localIds && options.scope === 'saved') {
@@ -320,34 +296,17 @@ async function render(anchor = route().hash.slice(1), search = false) {
         for (const post of data.posts) post.saved = localIds.has(String(post.id));
       }
       content = feed(data, options, !user);
-      posts = data.posts;
-      event = 'feed_viewed';
-      fields = {
-        scope: options.scope,
-        type: options.type,
-        sort: options.sort,
-        search: Boolean(options.q),
-        results: posts.length > 0,
-      };
     }
     if (request !== version) return;
     main.innerHTML = content;
     if ($('#editor')) updateEditor($('#editor'));
     if (!user) main.querySelectorAll('#editor, .comment-form').forEach(explainPublishing);
-    visiblePosts = new Map(posts.map((post) => [String(post.id), post]));
-    commentAuthors = new Map(comments.map((comment) => [String(comment.id), comment.author.id]));
-    // Login, saves and new comments can redraw the same screen without another visit.
-    if (!event || displayedPath !== screen) view(event, fields);
-    if (event === 'post_viewed' && displayedPath !== screen) recordView(posts[0]);
-    displayedPath = event ? screen : undefined;
-    if (search && event === 'feed_viewed' && fields.search) track('search_completed', fields);
+    if (openedPost && displayedPath !== screen) recordView(openedPost);
+    displayedPath = openedPost ? screen : undefined;
   } catch (err) {
     if (request !== version) return;
     header();
     displayedPath = undefined;
-    visiblePosts.clear();
-    commentAuthors.clear();
-    view();
     main.innerHTML = message(
       err.status === 404 ? '게시글을 찾을 수 없어요' : '화면을 열지 못했어요',
       err.status === 404 ? '삭제된 글이거나 주소가 잘못됐어요.' : err.message,
@@ -381,12 +340,10 @@ function closeProfile() {
 }
 
 async function share(id) {
-  const post = visiblePost(id);
   const url = new URL(hrefFor('/posts/' + id), location.href).href;
   if (navigator.share) {
     try {
       await navigator.share({ url });
-      track('post_shared', { ...post, native: true });
       return;
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -394,7 +351,6 @@ async function share(id) {
   }
   try {
     await navigator.clipboard.writeText(url);
-    track('post_shared', post);
     toast('게시글 링크를 복사했어요.');
   } catch {
     modal('게시글 공유', `<label>링크를 복사해 주세요.<input readonly value="${esc(url)}"></label>`);
@@ -405,7 +361,6 @@ async function share(id) {
 async function save(button) {
   const { save: id } = button.dataset;
   const remove = button.getAttribute('aria-pressed') === 'true';
-  const post = visiblePost(id);
   let saved;
   if (user) {
     ({ saved } = await api(`posts/${id}/save`, remove ? 'DELETE' : 'PUT'));
@@ -420,7 +375,6 @@ async function save(button) {
     }
     saved = !remove;
   }
-  track(saved ? 'post_saved' : 'post_unsaved', post);
   if (!button.isConnected) return;
   if (!saved && route().pathname === '/saved') await render();
   else button.outerHTML = saveButton(id, saved);
@@ -462,9 +416,7 @@ async function handle(button) {
     <button class="btn danger" data-confirm="${data.delete}">삭제하기</button></div><p class="error" role="alert"></p>`,
     );
   if (data.confirm) {
-    const post = visiblePost(data.confirm);
     await api('posts/' + data.confirm, 'DELETE');
-    track('post_deleted', post);
     await navigate('/mine', true);
     toast('글을 삭제했어요.');
   }
@@ -486,12 +438,6 @@ document.addEventListener('click', async (event) => {
     a = event.target.closest('.post')?.querySelector('.card-link');
   }
   if (a) {
-    if (a.matches('a.external[data-post]')) {
-      track('service_clicked', {
-        ...visiblePost(a.dataset.post),
-        detail: Boolean(a.closest('.detail')),
-      });
-    }
     if (pages && a.classList.contains('skip')) {
       event.preventDefault();
       main.focus();
@@ -558,7 +504,6 @@ async function submit(form, values, action = form.dataset.action) {
     }
     if (data.needsProfile) return login(callback, true);
     user = data.user;
-    track(form.dataset.action === 'signup' ? 'signup_completed' : 'login_completed');
     dialog.close();
     header();
     await callback();
@@ -577,18 +522,12 @@ async function submit(form, values, action = form.dataset.action) {
     const id = form.dataset.id;
     values.tags = values.tags.split(/[,\s#]+/u).filter(Boolean);
     const { post } = await api(id ? 'posts/' + id : 'posts', id ? 'PATCH' : 'POST', values);
-    track(id ? 'post_edited' : 'post_published', { id: post.id, type: values.type, author: true });
     await navigate('/posts/' + post.id, true);
     toast(id ? '수정했어요.' : '게시글을 등록했어요.');
   } else if (form.classList.contains('comment-form')) {
     if (form.dataset.parent)
       values.parentId = googleLogin ? form.dataset.parent : Number(form.dataset.parent);
-    const post = visiblePost(form.dataset.id);
-    const parent = form.dataset.parent;
-    const parentAuthor =
-      !!parent && commentAuthors.get(parent) === visiblePosts.get(form.dataset.id)?.author.id;
     const { comment } = await api(`posts/${form.dataset.id}/comments`, 'POST', values);
-    track('comment_published', { ...post, thread: parent || comment.id, reply: !!parent, parentAuthor });
     if (!form.isConnected) return;
     const drafts = [...document.querySelectorAll('.comment-form')].filter(
       (f) => f !== form && f.elements.body.value,
@@ -608,7 +547,7 @@ document.addEventListener('submit', async (event) => {
   const values = Object.fromEntries(new FormData(form));
   if (form.id === 'search') {
     const q = values.q.trim();
-    return navigate(isList() ? listHref({ q }) : '/?q=' + encodeURIComponent(q), false, true);
+    return navigate(isList() ? listHref({ q }) : '/?q=' + encodeURIComponent(q));
   }
   const button = form.querySelector('[type=submit]');
   if (button.disabled) return;
@@ -642,18 +581,4 @@ document.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('popstate', () => render());
-render().then(async () => {
-  const key = document.querySelector('meta[name="moadeck-amplitude-key"]')?.content;
-  if (pages && googleLogin && !emulator && !localTrial && key) {
-    try {
-      analytics = await import('./analytics.js');
-      analytics.setupAnalytics(
-        key,
-        () => Boolean(user),
-        () => currentView,
-      );
-    } catch {
-      // Optional analytics is unavailable.
-    }
-  }
-});
+render();
