@@ -187,9 +187,9 @@ function emailDialog(action, notice = '') {
 
 function explainPublishing(form) {
   const button = form.querySelector('[type=submit]');
-  button.textContent = '로그인 후 ' + button.textContent;
+  button.textContent = '로그인 후 계속';
   form.querySelector('.error').insertAdjacentHTML('beforebegin',
-    '<p class="muted guest-note">공개 등록할 때만 로그인이 필요해요. 로그인 후 내용을 확인하고 등록해 주세요.</p>');
+    '<p class="muted guest-note">로그인 후에도 작성한 내용은 유지됩니다.</p>');
 }
 
 // Keep unpublished writing in memory while the user chooses a sign-in method.

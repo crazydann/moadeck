@@ -131,7 +131,7 @@ with sync_playwright() as runner:
                     raise AssertionError('인기순 화면 가로 스크롤')
                 print(f'::notice title=Popular::{width}px posts={len(counts)}')
             stage = f"{width}px guide"
-            page.locator('.banner a').click()
+            page.locator('.feed-footer a').click()
             expect(page.locator('.guide h1')).to_have_text('모아덱 이용 가이드')
             if width == 390:
                 stage = 'setup page'

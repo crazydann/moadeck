@@ -1,36 +1,8 @@
-import { route, localTrial, pages } from './mode.js';
+import { route, localTrial } from './mode.js';
 import { icon, esc, badge, types, time, avatar, cta, writeLink, message } from './common.js';
 
-export const banner = `<section class="banner">
-  <div><h1>혼자 만들고, <strong>함께 완성하는 곳</strong></h1>
-  <p>가입 없이 둘러보고 마음에 드는 글을 저장하세요.</p>
-  <a href="/guide">모아덱 이용 가이드 ${icon('arrow', 16)}</a></div>
-  <img src="${pages ? './' : '/'}welcome.svg" alt="">
-</section>`;
-
-export function sidebar() {
-  return `<aside>
-    <section class="card suggestions">
-      <h2>어떤 글을 쓸까요?</h2>
-      ${Object.entries(types)
-        .map(
-          ([key, v]) => `<a href="${writeLink(key)}">
-        <span class="symbol ${key}">${icon(key, 21)}</span>
-        <span>${v.name}<small>${v.hint}</small></span>${icon('right', 16)}</a>`,
-        )
-        .join('')}
-    </section>
-    <section class="tip">
-      <h2>${icon('need')} 피드백을 나눌 때</h2>
-      <p>어떤 점이 편했는지, 어디에서 막혔는지 알려 주세요. 짧은 한마디도 만드는 사람에게 큰 도움이 돼요.</p>
-      <a href="/guide#feedback">피드백 가이드 ${icon('arrow', 16)}</a>
-    </section>
-    <small class="credit">© MoaDeck</small>
-  </aside>`;
-}
-
 export function guide() {
-  return `<div class="layout"><article class="card guide">
+  return `<article class="card guide">
     <a class="back" href="/">${icon('back', 18)} 커뮤니티</a>
     <h1>모아덱 이용 가이드</h1><p>직접 만든 서비스를 나누고, 다른 사람이 만든 서비스를 써보는 공간이에요. 개발 경험이 없어도 참여할 수 있어요.</p>
     <h2>처음 글을 쓴다면</h2>
@@ -47,7 +19,7 @@ export function guide() {
     <p>제작자는 댓글 아래 ‘답글’로 변경 사항을 알려 주세요. ‘내 글’에서 소개를 수정하거나, 개선한 내용을 새 글로 공유할 수 있어요.</p>
     <h2>서로를 보호해 주세요</h2>
     <p>${localTrial ? '체험판에서는 이 브라우저에만 저장돼요.' : '닉네임과 글, 댓글은 공개돼요.'} 연락처, 비밀번호, 개인용 접속 주소는 올리지 마세요. 외부 서비스는 운영자가 다르니 민감한 정보를 입력하지 마세요.</p>
-  </article>${sidebar()}</div>`;
+  </article>`;
 }
 
 export function listOptions() {
@@ -90,7 +62,7 @@ export function postLinks(post, detail = false) {
   const label = ['made', 'test'].includes(type) ? '서비스 써보기' : '관련 링크';
   const link = url
     ? `<a class="external" data-post="${id}" target="_blank" rel="noopener noreferrer nofollow ugc"
-    href="${esc(url)}" title="${esc(url)}">${label} ${icon('go', 16)}</a>`
+    href="${esc(url)}" title="${esc(url)}">${!detail ? `<span class="domain">${esc(new URL(url).hostname)}</span>` : ''}${label} ${icon('go', 16)}</a>`
     : '';
   return `${detail ? feedbackBox(post) : ''}
     ${tags.length ? `<div class="tags">${tags.map((tag) => `<a href="/?q=${encodeURIComponent(tag)}">#${esc(tag)}</a>`).join('')}</div>` : ''}
@@ -139,7 +111,7 @@ function empty({ scope, q, type }) {
       'write',
     );
   return message(
-    '첫 번째 이야기를 들려주세요',
+    '아직 올라온 글이 없어요',
     '만든 서비스나 평소에 필요했던 도구가 있나요?',
     cta('', '첫 글 쓰기'),
     'free',
@@ -151,11 +123,10 @@ export function feed({ posts, total, more }, options, guest = false) {
   const title = { all: '커뮤니티', saved: '저장함', mine: '내 글' }[scope];
   const pageCount = total == null ? page + Number(more) : Math.ceil(total / 15);
   const filters = { '': { name: '전체' }, ...types };
-  return `${scope === 'all' && !q && page === 1 ? banner : ''}
-    <div class="layout">
-    <section class="feed">
+  return `<section class="feed">
       <div class="feed-title">
-        <h2>${title}</h2>
+        <div><h2>${title}</h2>
+        ${scope === 'all' && guest && !q ? '<p class="intro">가입 없이 글을 읽고 이 브라우저에 저장할 수 있어요.</p>' : ''}</div>
         <label class="sort">${icon('sort', 17)}<select aria-label="정렬">
         <option value="latest">최신순</option><option value="comments" ${sort === 'comments' ? 'selected' : ''}>최근 댓글순</option>
         <option value="popular" ${sort === 'popular' ? 'selected' : ''}>인기순</option>
@@ -165,7 +136,7 @@ export function feed({ posts, total, more }, options, guest = false) {
       <nav class="filters" aria-label="글 유형">${Object.entries(filters)
         .map(
           ([k, v]) => `<a
-        href="${listHref({ type: k })}" ${k === type ? 'aria-current="page"' : ''}>${icon(k || 'grid', 17)}${v.name}</a>`,
+        href="${listHref({ type: k })}" ${k === type ? 'aria-current="page"' : ''}>${v.name}</a>`,
         )
         .join('')}</nav>
       ${
@@ -182,5 +153,6 @@ export function feed({ posts, total, more }, options, guest = false) {
         ${page < pageCount ? `<a href="${listHref({ page: page + 1 })}">다음</a>` : ''}</nav>`
           : ''
       }
-    </section>${sidebar()}</div>`;
+      <footer class="feed-footer"><a href="/guide">모아덱 이용 가이드 ${icon('right', 14)}</a></footer>
+    </section>`;
 }
