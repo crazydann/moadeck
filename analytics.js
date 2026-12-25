@@ -111,8 +111,8 @@ export function setupAnalytics(apiKey, isSignedIn, getView) {
   panel.className = 'analytics-choice';
   panel.setAttribute('aria-label', '이용 분석 설정');
   panel.innerHTML = `<div class="wrap">
-    <div><strong>이용 분석에 참여할까요? <span>선택</span></strong>
-      <p>서비스 개선을 위해 활동 기록을 미국 Amplitude에 보내요. 글 내용과 검색어는 제외해요.</p>
+    <div><strong>이용 분석 <span>선택</span></strong>
+      <p>허용하면 이용 기록을 Amplitude(미국)에 보냅니다. 글 내용과 검색어는 제외합니다.</p>
       <details><summary>자세히 보기</summary>
         <p>허용하면 무작위 브라우저 ID, 이용 시각, 로그인 여부, 글 유형, 글·댓글 구분 코드와 조회·클릭·작성 등의 행동을 전송해요.
         닉네임, 계정 ID, 주소와 입력한 내용은 보내지 않아요. 연결 과정에서 서버에 IP와 브라우저 정보가 보일 수 있어요.</p>
@@ -125,8 +125,8 @@ export function setupAnalytics(apiKey, isSignedIn, getView) {
   const settings = document.createElement('button');
   settings.className = 'analytics-settings';
   settings.dataset.analyticsSettings = '';
-  document.querySelector('header').after(panel);
-  document.querySelector('main').after(settings);
+  document.querySelector('main').after(panel);
+  panel.after(settings);
   let timer;
   refresh = () => {
     clearTimeout(timer);

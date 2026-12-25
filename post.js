@@ -1,6 +1,6 @@
 import { localTrial } from './mode.js';
 import { avatar, esc, icon, time, types } from './common.js';
-import { byline, postLinks, sidebar } from './feed.js';
+import { byline, postLinks } from './feed.js';
 
 export function editor(type, post = {}, back = '/') {
   return `<div class="editor-wrap">
@@ -49,7 +49,7 @@ export function commentForm(id, parentId = '') {
   const label = parentId ? '답글' : '댓글';
   return `<form class="comment-form" data-id="${id}" data-parent="${parentId}">
     <textarea rows="2" aria-label="${label}" name="body" required maxlength="1000"
-      placeholder="${parentId ? '답글을 남겨 주세요.' : '어떤 점이 좋았나요? 궁금한 점이나 개선 의견을 남겨 주세요.'}"></textarea>
+      placeholder="${parentId ? '답글을 남겨 주세요.' : '댓글을 남겨 주세요.'}"></textarea>
     <p class="error" role="alert"></p>
     <div class="buttons">${parentId ? '<button type="button" data-cancel>취소</button>' : ''}
       <button type="submit" class="btn primary">${label} 등록</button></div>
@@ -81,8 +81,7 @@ function thread(post, comments) {
 
 export function detail({ post, comments }, user, back) {
   const mine = user?.id === post.author.id;
-  return `<div class="layout">
-    <div class="card detail">
+  return `<div class="card detail">
       <article>
         <div class="detail-head"><a href="${esc(back)}" class="back">${icon('back', 17)} 목록으로</a>
           ${mine ? `<a href="/posts/${post.id}/edit">수정</a><button data-delete="${post.id}">삭제</button>` : ''}</div>
@@ -91,10 +90,8 @@ export function detail({ post, comments }, user, back) {
         ${postLinks(post, true)}
       </article>
       <section id="comments"><h2>댓글 <em>${comments.length}</em></h2>
-        ${user ? commentForm(post.id) : '<button data-login class="login-comment">로그인하고 댓글을 남겨 보세요.</button>'}
-        ${comments.length ? thread(post, comments) : '<p class="muted first">첫 댓글을 남겨 주세요.</p>'}
+        ${commentForm(post.id)}
+        ${thread(post, comments)}
       </section>
-    </div>
-    ${sidebar()}
-  </div>`;
+    </div>`;
 }
