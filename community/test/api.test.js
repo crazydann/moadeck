@@ -252,3 +252,16 @@ test('MOA_DB에 기존 다른 DB를 지정하면 스키마와 데이터를 변�
     check.close();
   }
 });
+
+test('조회수는 본인을 제외하고 인기순 및 상세에 반영한다', async t => {
+  const { author, guest } = await setup(t);
+  const { post } = await author('POST', '/posts', draft, 201);
+  await author('POST', '/posts', draft, 201);
+  const path = '/posts/' + post.id;
+  assert.equal((await author('POST', path + '/view', {})).viewCount, 0);
+  assert.equal((await guest('POST', path + '/view', {})).viewCount, 1);
+  assert.equal((await guest('GET', path)).post.viewCount, 1);
+  assert.equal((await guest('GET', '/posts?sort=popular')).posts[0].id, post.id);
+  await author('DELETE', path);
+  await guest('POST', path + '/view', {}, 404);
+});

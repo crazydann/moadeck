@@ -118,9 +118,18 @@ def exercise(owner, reader, base):
     detail = owner.url
     expect(owner.locator('.detail h1')).to_have_text(title)
 
+    expect(owner.locator('[data-views]')).to_have_text('0')
     # 별도 브라우저에서 가입 전 공개 범위와 가입 후 작성자 권한을 구분한다.
     reader.goto(detail)
     expect(reader.locator('.detail h1')).to_have_text(title)
+    expect(reader.locator('[data-views]')).to_have_text('1')
+    reader.reload()
+    expect(reader.locator('[data-views]')).to_have_text('1')
+    reader.goto(base)
+    reader.locator('.sort select').select_option('popular')
+    expect(reader.locator('.sort select')).to_have_value('popular')
+    expect(reader.locator('[data-views]').first).to_have_text('1')
+    reader.goto(detail)
     expect(reader.locator('.login-comment')).to_be_visible()
     expect(reader.locator('form.comment-form')).to_have_count(0)
     register(reader, base, tester)

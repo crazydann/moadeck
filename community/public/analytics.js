@@ -27,7 +27,7 @@ async function properties(name, fields, signedIn) {
   if (name === 'feed_viewed' || name === 'search_completed') {
     if (
       !['all', 'mine', 'saved'].includes(fields.scope) ||
-      !['latest', 'comments'].includes(fields.sort)
+      !['latest', 'comments', 'popular'].includes(fields.sort)
     )
       return;
     props.scope = fields.scope;

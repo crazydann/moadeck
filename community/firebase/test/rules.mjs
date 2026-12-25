@@ -203,3 +203,18 @@ test('같은 글의 최상위 댓글에만 답글을 달고 공개 댓글을 50�
   await assertFails(getDoc(doc(guest, root.ref.path)));
   await assertFails(getDocs(query(comments, limit(50))));
 });
+
+test('공개 글은 비회원과 다른 회원만 조회수를 한 번에 1씩 올릴 수 있다', async () => {
+  const own = await publish();
+  const ref = doc(guest, own.path);
+  const add = { viewCount: increment(1) };
+  await assertFails(updateDoc(own, add));
+  await assertFails(updateDoc(ref, { ...add, title: '다른 제목' }));
+  await assertFails(updateDoc(ref, { viewCount: 9 }));
+  await assertSucceeds(updateDoc(ref, add));
+  await assertSucceeds(updateDoc(doc(reader.db, own.path), add));
+  assert.equal((await getDoc(ref)).data().viewCount, 2);
+  await assertFails(updateDoc(ref, { viewCount: 0 }));
+  await assertSucceeds(updateDoc(own, { deleted: true, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, add));
+});

@@ -3,7 +3,8 @@ import { check, commentFields, feedFilters, postFields } from './validation.js';
 const perPage = 15;
 
 const postQuery = `
-  SELECT p.id, p.type, p.title, p.body, p.url, p.feedback, p.tags,
+  SELECT coalesce((SELECT views FROM post_views WHERE post_id=p.id), 0) AS viewCount,
+         p.id, p.type, p.title, p.body, p.url, p.feedback, p.tags,
          p.created_at AS createdAt, p.updated_at AS updatedAt,
          u.id AS authorId, u.name AS authorName,
          (SELECT count(*) FROM comments WHERE post_id=p.id) AS commentCount,
@@ -54,7 +55,7 @@ export function feed(db, params, user) {
   const order =
     sort === 'comments'
       ? '(SELECT max(id) FROM comments WHERE post_id=p.id) DESC, p.id DESC'
-      : 'p.id DESC';
+      : sort === 'popular' ? 'viewCount DESC, p.id DESC' : 'p.id DESC';
   const { total } = db.prepare('SELECT count(*) AS total FROM posts p' + where).get(...args);
   const posts = db
     .prepare(postQuery + where + ` ORDER BY ${order} LIMIT ? OFFSET ?`)
@@ -107,6 +108,11 @@ export function postAction(db, user, id, action, input) {
     case 'GET': {
       const comments = db.prepare(commentQuery + ' WHERE c.post_id=? ORDER BY c.id').all(id);
       return { post, comments: comments.map(withAuthor) };
+    }
+    case 'POST/view': {
+      if (user?.id === post.author.id) return { viewCount: post.viewCount };
+      return db.prepare(`INSERT INTO post_views(post_id,views) VALUES(?,1)
+        ON CONFLICT(post_id) DO UPDATE SET views=views+1 RETURNING views AS viewCount`).get(id);
     }
     case 'POST/comments':
       return addComment(db, user, id, input);

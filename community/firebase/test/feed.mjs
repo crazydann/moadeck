@@ -85,3 +85,10 @@ test('정확히 50개일 때 다음 1개를 확인하고 51개부터는 부분 �
     ]);
   }
 });
+
+test('인기순은 페이지를 합쳐 누적 조회수로 정렬하고 동점과 기존 글은 최신순을 유지한다', async () => {
+  const post = (id, viewCount) => ({ id, data: () => ({ viewCount }) });
+  const pages = [[post('a'), post('b', 1)], [post('c', 4), post('d', 1), post('e', 0)]];
+  const result = await Array.fromAsync(feedGroups(pages, assert.fail, 'popular'));
+  assert.deepEqual(result.flat().map(p => p.id), ['c', 'b', 'd', 'a', 'e']);
+});

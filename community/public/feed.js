@@ -55,7 +55,7 @@ export function listOptions() {
   const type = params.get('type');
   return {
     type: Object.hasOwn(types, type) ? type : '',
-    sort: params.get('sort') === 'comments' ? 'comments' : 'latest',
+    sort: ['comments', 'popular'].includes(params.get('sort')) ? params.get('sort') : 'latest',
     q: (params.get('q') || '').trim().slice(0, 100),
     scope: route().pathname === '/mine' ? 'mine' : route().pathname === '/saved' ? 'saved' : 'all',
     page: /^[1-9]\d{0,8}$/.test(params.get('page')) ? Number(params.get('page')) : 1,
@@ -78,7 +78,8 @@ export function saveButton(id, saved) {
 export function byline(post) {
   return `<div class="byline">${badge(post.type)}${avatar(post.author)}
     <span>${esc(post.author.name)}</span> <span class="dot">·</span> ${time(post.createdAt)}
-    ${post.createdAt !== post.updatedAt ? '<small>수정됨</small>' : ''}</div>`;
+    ${post.createdAt !== post.updatedAt ? '<small>수정됨</small>' : ''}
+    <span class="views" title="누적 조회수">조회 <b data-views>${Number(post.viewCount ?? 0).toLocaleString('ko-KR')}</b></span></div>`;
 }
 export function postLinks(post, detail = false) {
   const { id, type, url, saved, tags, feedback, commentCount } = post;
@@ -150,6 +151,7 @@ export function feed({ posts, total, more }, options) {
         <h2>${title}</h2>
         <label class="sort">${icon('sort', 17)}<select aria-label="정렬">
         <option value="latest">최신순</option><option value="comments" ${sort === 'comments' ? 'selected' : ''}>최근 댓글순</option>
+        <option value="popular" ${sort === 'popular' ? 'selected' : ''}>인기순</option>
         </select>${icon('down', 15)}</label>
       </div>
       <nav class="filters" aria-label="글 유형">${Object.entries(filters)

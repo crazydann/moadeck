@@ -168,6 +168,7 @@ function readPost(snapshot, saved) {
     updatedAt: iso(data.updatedAt),
     saved,
     commentCount: data.commentCount,
+    viewCount: data.viewCount ?? 0,
   };
 }
 
@@ -182,7 +183,7 @@ async function feed(user, params) {
   const order = sort === 'comments' ? [orderBy('lastCommentAt', 'desc')] : [];
   const active = query(posts, where('deleted', '==', false));
   const source = query(active, ...order, orderBy('createdAt', 'desc'));
-  const indexed = chunks(source, q || type || scope !== 'all' ? 50 : 16);
+  const indexed = chunks(source, sort === 'popular' || q || type || scope !== 'all' ? 50 : 16);
   const readActive = async (size, cursor) =>
     (await getDocsFromServer(pageQuery(active, size, cursor))).docs;
   const start = (page - 1) * 15;
@@ -284,6 +285,10 @@ export async function clientRequest(path, method, input) {
     if (!id && method === 'GET') return await feed(user, url.searchParams);
     check(!id || idPattern.test(id), '올바른 글 주소가 아니에요.', 404);
     const ref = id ? doc(posts, id) : doc(posts);
+    if (id && action === 'view' && method === 'POST') {
+      await updateDoc(ref, { viewCount: increment(1) });
+      return { viewCount: (await getDoc(ref)).data().viewCount };
+    }
     if (method === 'GET') return await detail(user, ref);
     return await write(user, ref, action, method, input);
   } catch (err) {

@@ -17,6 +17,14 @@ function comparePosts(a, b, sort) {
 }
 
 export async function* feedGroups(indexedGroups, readActive, sort) {
+  // Legacy posts have no viewCount. Firestore orderBy would silently omit them.
+  if (sort === 'popular') {
+    const docs = [];
+    for await (const group of feedGroups(indexedGroups, readActive, 'latest')) docs.push(...group);
+    docs.sort((a, b) => (b.data().viewCount ?? 0) - (a.data().viewCount ?? 0));
+    yield docs;
+    return;
+  }
   let started = false;
   try {
     for await (const group of indexedGroups) {

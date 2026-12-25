@@ -62,6 +62,11 @@ export async function api(db, limit, req, { pathname, searchParams }) {
   }
   const user = currentUser(db, req);
   if (method === 'GET' && pathname === '/api/me') return json(200, { user });
+  const view = method === 'POST' && pathname.match(/^\/api\/posts\/([1-9]\d*)\/view$/);
+  if (view && Number.isSafeInteger(Number(view[1]))) {
+    limit('view:' + req.clientIP, 90);
+    return json(200, postAction(db, user, Number(view[1]), 'POST/view'));
+  }
   if (method !== 'GET') {
     check(user, '로그인이 필요합니다.', 401);
     limit('write:' + user.id, 90);

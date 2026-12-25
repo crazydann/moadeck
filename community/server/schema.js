@@ -30,6 +30,10 @@ export const schema = `
     CREATE INDEX IF NOT EXISTS posts_by_author ON posts(author_id, id);
     CREATE INDEX IF NOT EXISTS posts_by_type ON posts(type, id);
 
+    CREATE TABLE IF NOT EXISTS post_views (
+      post_id INTEGER PRIMARY KEY REFERENCES posts(id),
+      views INTEGER NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS comments (
       id INTEGER PRIMARY KEY,
       post_id INTEGER NOT NULL REFERENCES posts(id),
