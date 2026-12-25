@@ -61,7 +61,7 @@ export function postLinks(post, detail = false) {
   const { id, type, url, saved, tags, commentCount } = post;
   const label = ['made', 'test'].includes(type) ? '서비스 써보기' : '관련 링크';
   const link = url
-    ? `<a class="external" data-post="${id}" target="_blank" rel="noopener noreferrer nofollow ugc"
+    ? `<a class="external" target="_blank" rel="noopener noreferrer nofollow ugc"
     href="${esc(url)}" title="${esc(url)}">${!detail ? `<span class="domain">${esc(new URL(url).hostname)}</span>` : ''}${label} ${icon('go', 16)}</a>`
     : '';
   return `${detail ? feedbackBox(post) : ''}

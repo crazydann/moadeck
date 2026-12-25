@@ -7,7 +7,6 @@ mkdirSync(out);
 const source = resolve(import.meta.dirname, '../public');
 for (const file of [
   'app.js',
-  'analytics.js',
   'feed.js',
   'post.js',
   'common.js',
@@ -19,18 +18,13 @@ for (const file of [
 }
 const config = process.argv[3];
 const connected = config && config !== '--emulator';
-const apiKey = connected && process.env.AMPLITUDE_API_KEY?.trim();
-if (apiKey && !/^[a-f0-9]{32}$/i.test(apiKey)) {
-  throw new Error('Amplitude 웹 수집용 API 키 형식을 확인하세요.');
-}
 let connections = "connect-src 'none'";
 if (config) {
   const { bundle } = await import('../firebase/bundle.js');
-  connections = await bundle(out, config, Boolean(apiKey));
-  if (apiKey) connections += ' https://api2.amplitude.com';
+  connections = await bundle(out, config);
 }
 if (connected) {
-  for (const file of ['status.js', 'setup.js', 'setup.css']) {
+  for (const file of ['status.js', 'setup.js', 'setup.css', 'stats.html', 'stats.css', 'stats.js', 'counts.js']) {
     copyFileSync(join(import.meta.dirname, file), join(out, file));
   }
   copyFileSync(join(import.meta.dirname, 'connected.js'), join(out, 'mode.js'));
@@ -48,12 +42,7 @@ let html = readFileSync(join(source, 'index.html'), 'utf8')
     '<head>',
     `<head>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; ${connections}; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="referrer" content="no-referrer">${
-    apiKey
-      ? `
-  <meta name="moadeck-amplitude-key" content="${apiKey}">`
-      : ''
-  }`,
+  <meta name="referrer" content="no-referrer">`,
   )
   .replace(
     '</header>',

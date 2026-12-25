@@ -10,7 +10,9 @@ GitHub Pages는 Firebase 인증의 승인된 도메인과 Firestore 공개 글 �
 
 ## 커뮤니티 활성화 지표
 
-[Amplitude 연동 및 지표 설계](community/analytics/README.md)에서 발행 후 7일 안에 사용자와 제작자가 대화를 나눈 글 수, 피드백 도달률, 제작자 답변율과 첫 피드백 시간을 확인할 수 있습니다. 공동 피드는 분석에 동의한 브라우저에서만 활동을 기록합니다. 다시 배포할 때 웹 수집용 `AMPLITUDE_API_KEY` 환경 변수를 생략하면 분석이 꺼집니다.
+[공개 글 활동 통계](https://crazydann.github.io/moadeck/stats.html)는 열 때만 현재 공개 글과 댓글의 집계용 필드를 읽습니다. 글·댓글·답글은 한국 시간 기준으로 집계하고 조회수는 누적 합계만 표시합니다. 방문자나 작성자별 이력을 만들지 않습니다.
+
+현재 Amplitude 수집은 꺼져 있습니다. [과거 지표 정의와 집계 방법](community/analytics/README.md)
 
 ## 로컬 서버 시작하기
 

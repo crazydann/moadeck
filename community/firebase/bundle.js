@@ -17,7 +17,7 @@ function webConfig(file) {
   return { projectId, apiKey, authDomain, appId };
 }
 
-export async function bundle(out, file, analytics = false) {
+export async function bundle(out, file) {
   const emulator = file === '--emulator';
   const config = emulator
     ? { projectId: 'demo-moadeck', apiKey: 'demo-moadeck', authDomain: 'localhost' }
@@ -39,16 +39,6 @@ export async function bundle(out, file, analytics = false) {
       ? { __EMULATOR__: 'true', __WEB_CONFIG__: JSON.stringify(config) }
       : { __EMULATOR__: 'false' },
   });
-  if (!emulator && analytics) {
-    await build({
-      entryPoints: [join(import.meta.dirname, 'amplitude.js')],
-      bundle: true,
-      format: 'esm',
-      platform: 'browser',
-      minify: true,
-      outfile: join(out, 'amplitude-sdk.js'),
-    });
-  }
   return emulator
     ? "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8787"
     : `script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; frame-src https://${config.authDomain}; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com https://${config.authDomain}`;

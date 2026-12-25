@@ -1,0 +1,8 @@
+.activity { max-width:740px }
+.activity h1,.activity h2 { margin:28px 0 8px }
+.activity p { margin:10px 0; font-size:14px }
+.activity table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums }
+.activity th,.activity td { padding:12px 4px; text-align:right; border-bottom:1px solid var(--line) }
+.activity th { color:var(--green) }
+.activity tr > :first-child { text-align:left }
+.activity tr:last-child { font-weight:700 }

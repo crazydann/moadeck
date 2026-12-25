@@ -1,6 +1,7 @@
 """python community/checks/pages_setup.py — 외부 호출 없이 Firebase 설정 안내와 체험판을 검사한다."""
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -37,7 +38,10 @@ def static_site():
         www.mkdir()
         site = www / 'moadeck'
         subprocess.run(['node', 'community/pages/build.js', site, config],
-                       cwd=ROOT, check=True, timeout=60)
+                       cwd=ROOT, check=True, timeout=60, env={**os.environ, 'AMPLITUDE_API_KEY': 'a' * 32})
+        assert not (site / 'analytics.js').exists()
+        assert not (site / 'amplitude-sdk.js').exists()
+        assert 'amplitude' not in (site / 'index.html').read_text().lower()
         for path in site.rglob('*'):
             if path.is_file() and marker.encode() in path.read_bytes():
                 raise AssertionError('공개할 수 없는 설정이 빌드에 포함됐어요.')
@@ -126,12 +130,19 @@ def exercise(browser, base):
             raise AssertionError('다시 확인할 때 인증과 DB 상태를 모두 조회해야 해요.')
 
         # With working probes, load the real Firebase SDK without signing in or writing.
+        page.evaluate("localStorage.setItem('moadeck:analytics:v1', JSON.stringify({id:crypto.randomUUID(), until:Date.now()+86400000}))")
         page.goto(base + '#/guide')
         expect(page.locator('.guide h1')).to_have_text('모아덱 이용 가이드')
         expect(page.locator('.trial-note')).to_have_count(0)
+        expect(page.locator('.analytics-choice, .analytics-settings')).to_have_count(0)
+        assert page.evaluate("localStorage.getItem('moadeck:analytics:v1')") is None
         page.locator('#header [data-login]').click()
         expect(page.locator('#auth button[type=submit]')).to_have_text('Google로 계속하기')
 
+        page.goto(base + 'stats.html')
+        expect(page.locator('#report')).to_be_visible()
+        expect(page.locator('#periods tr')).to_have_count(4)
+        expect(page.locator('#types tr')).to_have_count(5)
         requests.clear()
         check_trial(page, base + '?trial=1')
         if requests:

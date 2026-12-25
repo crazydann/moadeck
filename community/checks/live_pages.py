@@ -88,7 +88,9 @@ with sync_playwright() as runner:
                 route.abort()
 
             page.route('https://*.amplitude.com/**', block_collector)
-            page.on('request', lambda r: unexpected.append('sdk') if r.url == BASE + 'amplitude-sdk.js' else None)
+            page.on('request', lambda r: unexpected.append('sdk') if r.url in (BASE + 'amplitude-sdk.js', BASE + 'analytics.js') else None)
+            if width == 390:
+                page.add_init_script("localStorage.setItem('moadeck:analytics:v1', JSON.stringify({id: crypto.randomUUID(), until: Date.now()+86400000}))")
             response = page.goto(BASE, wait_until='domcontentloaded')
             if not response or not response.ok:
                 raise RuntimeError('모아덱 공개 주소에 접속하지 못했어요.')
@@ -99,16 +101,9 @@ with sync_playwright() as runner:
             mode = 'trial' if page.locator('.trial-note').is_visible() else 'firebase'
             print(f'::notice title=GitHub Pages::{width}px mode={mode}')
             if mode == 'firebase':
-                if page.locator('meta[name=moadeck-amplitude-key]').count():
-                    expect(page.locator('[data-analytics-accept]')).to_be_visible()
-                    expect(page.locator('[data-analytics-decline]')).to_be_visible()
-                    if page.evaluate('document.documentElement.scrollWidth > innerWidth'):
-                        raise AssertionError('동의 화면 가로 스크롤')
-                    # Check the published file without executing it or consenting on a live browser.
-                    sdk = page.request.get(BASE + 'amplitude-sdk.js')
-                    if not sdk.ok or b'https://api2.amplitude.com/2/httpapi' not in sdk.body():
-                        raise AssertionError('공개 SDK 번들을 확인하지 못했어요.')
-                    print(f'::notice title=Analytics::{width}px consent=visible sdk=available')
+                expect(page.locator('meta[name=moadeck-amplitude-key], .analytics-choice, .analytics-settings')).to_have_count(0)
+                if width == 390:
+                    assert page.evaluate("localStorage.getItem('moadeck:analytics:v1')") is None
                 stage = f"{width}px comments"
                 sort = page.get_by_role('combobox', name='정렬')
                 expect(sort).to_have_value('latest')
@@ -136,8 +131,14 @@ with sync_playwright() as runner:
             if width == 390:
                 stage = 'setup page'
                 check_setup(page)
+                stage = 'public aggregates'
+                page.goto(BASE + 'stats.html')
+                expect(page.locator('#report')).to_be_visible(timeout=30000)
+                expect(page.locator('#types tr')).to_have_count(5)
+                print('::notice title=Public counts::available')
+
             if unexpected:
-                raise AssertionError('동의 전에 분석을 시작했어요.')
+                raise AssertionError('분석 모듈 또는 전송 요청이 감지됐어요.')
             page.close()
     except Exception as error:
         print(f'::error title=Public site::{stage} {type(error).__name__} at line {error.__traceback__.tb_lineno}')

@@ -34,10 +34,8 @@ jobs:
             exit 1
           }
           google-chrome --version
-      - name: Static build and Firebase setup transitions
+      - name: Static build, no tracking and Firebase setup transitions
         run: python ../checks/pages_setup.py
-      - name: Analytics consent and outbound payloads (mock transport)
-        run: python ../checks/analytics.py
       - name: Firestore access rules
         run: |
           set -o pipefail
